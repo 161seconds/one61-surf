@@ -32,8 +32,9 @@ export function createTune(seed) {
   } }
 }
 
-// How loud each layer is, 0..1, from what the rider is doing.
-export function mixFor(r) {
+// How loud each layer is, 0..1, from what the rider is doing; the shop stands too far up the beach to hear more than the surf.
+export function mixFor(r, ashore = false) {
+  if (ashore) return { roar: 0.2, wind: 0.08, water: 0, tube: 0 }
   const riding = r.state === 'ride', near = Math.exp(-Math.max(0, r.ahead + 2) / 11)
   return {
     roar: clamp(0.34 + 0.66 * near, 0, 1),
@@ -99,10 +100,11 @@ export function createAudio() {
       else if (e.type === 'air') { splash(0.75, 0.5, 2400, 500); if (e.spins) sweep(3, 12, 0.3) }
       else if (e.type === 'tube') sweep(2, 11, 0.26)
       else if (e.type === 'fall') { splash(1.2, 1.9, 1800, 180); sweep(8, 1, 0.16) }
+      else if (e.type === 'buy') sweep(7, 11, 0.24)
     },
-    update(r, dt) {
+    update(r, dt, ashore) {
       if (!ctx || !on || ctx.state !== 'running') return
-      const m = mixFor(r), { roar, wind, water, tube } = layers, t = ctx.currentTime
+      const m = mixFor(r, ashore), { roar, wind, water, tube } = layers, t = ctx.currentTime
       param(roar.g.gain, 0.62 * m.roar * (1 - 0.35 * m.tube)); param(roar.f.frequency, 420 + 700 * m.roar * (1 - 0.6 * m.tube)); param(roar.p.pan, m.tube ? 0 : -0.45)
       param(wind.g.gain, 0.34 * m.wind * (1 - 0.7 * m.tube)); param(wind.f.frequency, 500 + 1100 * m.wind)
       param(water.g.gain, 0.16 * m.water * (1 + clamp(Math.abs(r.yawRate) / 2.7, 0, 1.5)), 0.06); param(tube.g.gain, 1.3 * m.tube, 0.2); param(tube.f.frequency, 210 + 90 * smooth(0, 3, r.tubeT))

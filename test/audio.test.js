@@ -36,3 +36,7 @@ test('the sea is louder near the falling lip, the wind rises with speed, the tub
   assert.ok(ride({ air: true }).water < ride({}).water)
   for (const o of [{}, { ahead: -30 }, { ahead: 200 }, { speed: 0 }, { state: 'fall' }]) for (const v of Object.values(ride(o))) assert.ok(v >= 0 && v <= 1)
 })
+test('from the shop the sea is only a murmur: no wind in the ears, no water under the board', () => {
+  const ride = { state: 'ride', ahead: 0, speed: 14, covered: true, air: false }, shore = mixFor(ride, true), sea = mixFor(ride)
+  assert.ok(shore.roar > 0 && shore.roar < 0.6 * sea.roar); assert.ok(shore.wind < 0.3 * sea.wind); assert.equal(shore.water, 0); assert.equal(shore.tube, 0)
+})

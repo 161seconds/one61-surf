@@ -16,11 +16,15 @@ kbd { font: inherit; display: inline-block; min-width: 1.5em; padding: 0 .4em; t
 
 /* The button is the board itself: cream deck, red nose and tail, thin ink lines between. */
 /* Phudu draws + and × as hairlines whatever the weight, so those two come from Signika. */
-.board, #score, #combo, #toast, #result h2, .points { font-family: Phudu, Signika, sans-serif }
+.board, #score, #combo, #toast, h2, h3, .points, .purse { font-family: Phudu, Signika, sans-serif }
 .board { width: 236px; height: 66px; color: #14262c; font-size: 28px; font-weight: 800; border-radius: 44% 56% 56% 44% / 50%; box-shadow: 0 10px 22px -8px rgb(2 30 38 / .6);
   background: linear-gradient(90deg, var(--red) 15%, #14262c 15% 16%, #f1e2bd 16% 79%, #14262c 79% 80%, var(--red) 80%); transition: transform .18s }
 .board:hover { transform: translateX(5px) } .board:active { transform: translateX(12px) }
+.board:disabled { cursor: default; transform: none; filter: saturate(.25) brightness(.86) }
 .plain { padding: 10px 6px; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; text-shadow: var(--shade) }
+.ways { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px }
+.shell { width: 1.1em; height: 1.1em; margin-right: .3em; vertical-align: -.2em; fill: currentColor } #shell path + path { fill: none; stroke: #7d4f0c; stroke-width: 1.3; stroke-linecap: round }
+.purse { display: flex; align-items: center; color: var(--gold); font-size: 25px; font-weight: 800; font-variant-numeric: tabular-nums }
 
 #tools { position: fixed; z-index: 3; top: 18px; right: var(--edge); display: flex; gap: 22px; text-shadow: var(--shade) }
 #tools button { padding: 8px 0; text-shadow: inherit } #tools button:hover, .plain:hover { color: var(--gold) }
@@ -29,8 +33,8 @@ kbd { font: inherit; display: inline-block; min-width: 1.5em; padding: 0 .4em; t
 :is(#title, #result)::before { content: ''; position: absolute; z-index: -1; inset: -70px -110px -60px calc(-1 * var(--edge)); background: radial-gradient(closest-side, rgb(5 47 58 / .72), rgb(5 47 58 / .5) 45%, transparent) }
 #title::before { inset: 40% -60px -70px calc(-1 * var(--edge)); opacity: .8 }
 #title { position: fixed; left: var(--edge); bottom: clamp(20px, 4.4vh, 48px); max-width: min(92vw, 720px); text-shadow: var(--shade); transition: opacity .35s, visibility .35s }
-#title svg { display: block; width: min(86vw, 640px, 84vh); overflow: visible; margin-left: -4px }
-@media (orientation: landscape) { #title svg { width: min(50vw, 640px, 84vh) } }      /* the right half belongs to the rider */
+#title h1 svg { display: block; width: min(86vw, 640px, 84vh); overflow: visible; margin-left: -4px }
+@media (orientation: landscape) { #title h1 svg { width: min(50vw, 640px, 84vh) } }      /* the right half belongs to the rider */
 #title text { font: 900 150px Phudu, sans-serif; fill: var(--foam); letter-spacing: .025em; filter: drop-shadow(0 3px 10px rgb(2 30 38 / .4)) }
 .lead { font-size: clamp(18px, 1.5vw, 22px); max-width: 27em; text-wrap: balance; margin-bottom: 20px }
 .keys { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 20px; font-size: 16px }
@@ -38,8 +42,10 @@ kbd { font: inherit; display: inline-block; min-width: 1.5em; padding: 0 .4em; t
 .touch { display: none; margin-top: 16px; max-width: 24em }
 @media (pointer: coarse) { .keys, kbd { display: none } .touch { display: block } }
 #load::after { content: attr(data-share) }
-body:not([data-mode=loading]) #load, body[data-mode=loading] #go, body[data-mode=loading] #tools, body[data-mode=loading] .keys, body[data-mode=loading] .touch { display: none }
-body[data-mode=ride] #title, body[data-mode=over] #title { opacity: 0; visibility: hidden }
+body:not([data-mode=loading]) #load, body[data-mode=loading] .ways, body[data-mode=loading] #tools, body[data-mode=loading] .keys, body[data-mode=loading] .touch { display: none }
+body:not([data-mode=loading], [data-mode=title]) #title { opacity: 0; visibility: hidden }
+body:not([data-mode=ride]) #view, body[data-mode=shop] #lab-toggle { display: none }
+body[data-front] .keys div:first-child dt { flex-direction: row-reverse }              /* seen from the front the arrows change places */
 
 #hud { position: fixed; left: var(--edge); top: 14px; text-shadow: var(--shade); font-variant-numeric: tabular-nums; transition: opacity .3s }
 #score { font-size: clamp(44px, 5vw, 68px); font-weight: 800; line-height: 1 }
@@ -50,7 +56,7 @@ body:not([data-mode=ride]) #hud { opacity: 0 }
 #toast { position: fixed; left: 0; right: 0; top: 7vh; text-align: center; font-size: clamp(27px, 3.2vw, 44px); font-weight: 800; line-height: 1.15; text-shadow: var(--shade); opacity: 0; pointer-events: none }
 #toast.on { animation: pop 1.9s both } #toast b { display: block; color: var(--gold); font-size: .8em }
 @keyframes pop { 0% { opacity: 0; transform: scale(.86) } 9% { opacity: 1; transform: scale(1.03) } 14%, 74% { opacity: 1; transform: none } 100% { opacity: 0 } }
-#hint { position: fixed; left: 0; right: 0; bottom: 9vh; text-align: center; font-size: clamp(18px, 1.7vw, 23px); text-shadow: var(--shade); opacity: 0; transition: opacity .4s; pointer-events: none }
+#hint { position: fixed; left: 16px; right: 16px; bottom: 9vh; text-align: center; text-wrap: balance; font-size: clamp(18px, 1.7vw, 23px); text-shadow: var(--shade); opacity: 0; transition: opacity .4s; pointer-events: none }
 #hint.on { opacity: 1 } body:not([data-mode=ride]) #hint, body[data-lab] #hint { opacity: 0 }
 
 #result { position: fixed; left: var(--edge); bottom: clamp(24px, 9vh, 96px); max-width: min(90vw, 560px); text-shadow: var(--shade); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s }
@@ -58,8 +64,26 @@ body[data-mode=over] #result { opacity: 1; visibility: visible; transition-delay
 #result h2 { font-size: clamp(34px, 4.4vw, 60px); font-weight: 800; line-height: 1.1 }
 .points { font-size: clamp(64px, 9vw, 124px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums }
 .best { font-size: 21px } .best.record { color: var(--gold); font-weight: 800 }
-.story { margin: 8px 0 24px; font-size: 19px; max-width: 26em }
-#result .plain { margin-left: 18px }
+/* The coins shine like the purse they go into. */
+.wages { font-size: 21px; color: var(--gold) } .story { margin: 8px 0 24px; font-size: 19px; max-width: 26em }
+
+/* The shop: deep water behind the words again, the beach stays in sight beside it. Boards lean on a bamboo rail, clothes hang
+   on a line; --m is how long a metre is on the shelves. */
+#shop { position: fixed; z-index: 2; inset: 0 auto 0 0; width: min(52vw, 720px); padding: 20px 72px 26px var(--edge); display: flex; flex-direction: column; gap: 14px; overflow: hidden auto; background: linear-gradient(90deg, rgb(5 47 58 / .95) 76%, transparent) }
+body:not([data-mode=shop]) #shop { display: none }
+#shop header { display: flex; align-items: baseline; gap: 26px } #shop h2 { font-size: clamp(32px, 3.6vw, 50px); font-weight: 800; line-height: 1.1 }
+#aisles { display: flex; gap: 26px; font-size: 20px } #aisles span { display: block; padding: 3px 0; cursor: pointer; white-space: nowrap }
+#aisles span, .tag { border-bottom: 3px solid transparent } #shop input:checked ~ span:last-child { border-color: currentColor } #shop input:focus-visible ~ span:last-child { outline: 3px solid var(--gold); outline-offset: 3px }
+.rack { --m: 13vh; display: flex; margin: 0 -10px; row-gap: 12px } .rack[data-kind=board] { align-items: flex-end } .rack[data-kind=outfit] { --m: 11.5vh; flex-wrap: wrap }
+.rack[data-kind=outfit] label { flex: 1 0 22% }                                  /* four sets of shorts, then three of long trousers */
+.rack label { position: relative; flex: none; padding: 10px 10px 0; text-align: center; cursor: pointer }
+.rack label::before { content: ''; position: absolute; left: 0; right: 0; height: 3px; top: calc(8px + var(--m) * .13); background: var(--sand) }
+.rack[data-kind=board] label::before { height: 9px; top: auto; bottom: calc(36px + var(--m)); background: linear-gradient(#efdcae, #b08c50 70%, #7f6231) }
+.rack canvas { position: relative; display: block; height: calc(var(--m) * var(--tall)); margin: 0 auto 8px; transition: transform .18s; transform-origin: 50% 100% } .rack[data-kind=outfit] canvas { transform-origin: 50% 9% }
+.rack label:hover canvas, .rack input:checked ~ canvas { transform: scale(1.07) }
+.tag { display: inline-block; padding: 0 4px; font-size: 16px; white-space: nowrap } .tag .shell { color: var(--gold) }
+#card { max-width: 30em } #card h3 { font-size: clamp(22px, 2.4vw, 33px); font-weight: 800; line-height: 1.2 } .traits { color: var(--sand) }
+#shop .ways { margin-top: auto } #buy { width: clamp(230px, 20vw, 282px); font-size: clamp(20px, 1.7vw, 23px); background: linear-gradient(90deg, var(--red) 11%, #14262c 11% 11.8%, #f1e2bd 11.8% 88%, #14262c 88% 88.8%, var(--red) 88.8%) }
 
 /* The lab is a cut through the sea: above the line the scene shows through, below it lies the water, then the sand. */
 :root { --panel: clamp(215px, 46vh, 300px) }
@@ -70,7 +94,17 @@ body[data-mode=over] #result { opacity: 1; visibility: visible; transition-delay
 .dials output { float: right; font-weight: 800; font-variant-numeric: tabular-nums }
 .dials input { display: block; width: 100%; height: 26px; accent-color: var(--red); cursor: pointer } .dials input:focus-visible { outline-offset: 0 }
 body[data-lab] #title, body[data-lab] #result { bottom: calc(var(--panel) + 12px) } body[data-lab] :is(.keys, .lead, .touch) { display: none }
-@media (max-width: 760px) { .dials { grid-template-columns: repeat(2, minmax(0, 1fr)) } :root { --panel: clamp(215px, 52vh, 330px) } body[data-lab] #title svg { display: none } #kind { font-size: 16px; max-width: 60vw; line-height: 1.3 } #tools { gap: 16px; font-size: 15px } }
-@media (max-height: 560px) { .keys, .lead { display: none } #title svg { width: 46vw } body[data-lab] #title svg { display: none } #kind { left: auto; right: var(--edge); top: auto; bottom: 60%; max-width: none; font-size: 16px } }
+@media (max-width: 760px) { .dials { grid-template-columns: repeat(2, minmax(0, 1fr)) } :root { --panel: clamp(215px, 52vh, 330px) } body[data-lab] #title h1 svg { display: none } #kind { font-size: 16px; max-width: 60vw; line-height: 1.3 } #tools { gap: 0 16px; font-size: 15px; flex-wrap: wrap; justify-content: flex-end; max-width: 54vw } #view { order: 1 } #toast { top: 108px } }
+@media (max-height: 560px) { .keys, .lead, body[data-lab] .wages { display: none } #title h1 svg { width: 46vw } body[data-lab] #title h1 svg { display: none } #kind { left: auto; right: var(--edge); top: auto; bottom: 60%; max-width: none; font-size: 16px } }
 @media (max-height: 760px) { body[data-lab] #result :is(.best, .story) { display: none } body[data-lab] .points { font-size: 44px } body[data-lab] #result h2 { font-size: 24px } }
+/* Small windows: the shelves become one row to slide through and take whatever height the words leave them. */
+@media (max-height: 640px), (max-width: 900px), (orientation: portrait) {
+  #shop { width: 60vw; padding: 10px 56px 12px var(--edge); display: grid; grid-template: auto minmax(96px, 1fr) auto auto / 1fr auto; gap: 4px 16px } #shop > * { grid-column: 1 / -1; min-width: 0 } #shop header { display: contents } #shop h2 { position: absolute; clip-path: inset(50%) }
+  #shop #aisles, #shop .purse { grid-area: 1 / 1; align-self: center } #shop .purse { grid-column: 2 }
+  #racks { container-type: size } .rack { --m: calc((100cqh - 52px) / 2.72); overflow-x: auto; scrollbar-width: none; padding: 0 34px 7px 0; mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent) }
+  .rack[data-kind=outfit] { --m: calc((100cqh - 52px) / 1.5); flex-wrap: nowrap } .rack[data-kind=outfit] label { flex: none }
+  #card { height: 5.7em; font-size: 15px; line-height: 1.3 } #card h3 { font-size: 21px } #shop .ways { gap: 2px 8px; font-size: 15px } #shop .board { height: 46px; width: 170px; font-size: 21px } #shop #buy { font-size: 17px }
+}
+@media (orientation: portrait) { #shop { inset: auto 0 0; width: auto; height: clamp(300px, 26vh + 200px, 56vh); padding: 24px var(--edge) 12px; background: linear-gradient(0deg, rgb(5 47 58 / .95) 90%, transparent) } }
+@media (max-height: 340px), (orientation: portrait) and (max-height: 600px) { #card { height: 3.1em } #card p:has(+ .traits:not(:empty)) { display: none } }      /* no room for the story, the figures stay */
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } #toast.on { animation-timing-function: steps(1) } .board:hover { transform: none } }

@@ -10,7 +10,7 @@ const flat = (v, n) => norm(add(v, n, -dot(v, n)))                         // v 
 const spin = (v, axis, a) => { const c = Math.cos(a), s = Math.sin(a), k = cross(axis, v), d = dot(axis, v) * (1 - c); return [0, 1, 2].map(i => v[i] * c + k[i] * s + axis[i] * d) }
 
 // Two bones reach from a towards goal; the joint between them points at pole.
-function reach(a, goal, l1, l2, pole) {
+export function reach(a, goal, l1, l2, pole) {
   const to = sub(goal, a), d = clamp(len(to), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.003), dir = norm(to)
   const x = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x))
   return [add(add(a, dir, x), flat(pole, dir), h), add(a, dir, d)]

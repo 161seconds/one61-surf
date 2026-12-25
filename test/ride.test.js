@@ -147,3 +147,27 @@ test('every swell the wave lab offers can be ridden', () => {
     assert.equal(r.state, 'ride', `swell ${swell} slope ${slope} angle ${angle}: ${r.cause} at ${r.t.toFixed(1)} s`)
   }
 })
+
+// Boards differ in how fast they turn, how well they keep their speed and how fast they spin.
+const LIVELY = { turn: 1.1, glide: 1.1, spin: 1.1 }
+const ride = (board, seconds, input) => { const r = newRide(wave, { board }); for (let t = 0; t < seconds && r.state === 'ride'; t += DT) step(r, { ...IDLE, ...input(r) }, DT); return r }
+test('a board that turns harder comes round sooner', () => {
+  const yaw = board => ride(board, 0.9, r => ({ steer: r.t > 0.6 ? -1 : 0 })).yaw
+  assert.ok(yaw(LIVELY) < yaw() - 0.03, `${yaw(LIVELY)} against ${yaw()}`)
+})
+test('a board that glides better carries more speed', () => {
+  const GLIDER = { turn: 1, glide: 1.1, spin: 1 }
+  const top = board => { let best = 0; ride(board, 6, r => { best = Math.max(best, r.speed); return { steer: r.t < 0.8 ? 0 : r.t < 2.2 ? -1 : r.t < 3.3 ? 1 : 0 } }); return best }
+  assert.ok(top(GLIDER) > top() + 0.1, `down the face: ${top(GLIDER)} against ${top()}`)
+  const lead = board => ride(board, 30, () => ({ pump: 1 })).ahead
+  assert.ok(lead(GLIDER) > lead() + 1, `away from the white water: ${lead(GLIDER)} against ${lead()}`)
+})
+test('a board that spins faster turns further in the air', () => {
+  const spin = board => { let last = 0; ride(board, 3, r => { if (r.air) last = r.spin; return { steer: r.air ? 1 : r.t > 0.8 && r.t < 1.6 ? -1 : 0, jump: +(r.t >= 1.6 && r.t < 1.65) } }); return Math.abs(last) }
+  assert.ok(spin(LIVELY) > spin() * 1.04, `${spin(LIVELY)} against ${spin()}`)
+})
+test('points from tricks are counted apart from the distance', () => {
+  const { r, seen } = play(30, (t, r) => pilot(r)), paid = seen.reduce((n, e) => n + (e.points ?? 0), 0)
+  assert.ok(paid > 1000); assert.equal(r.tricks, paid); assert.ok(r.score > r.tricks)
+  assert.equal(play(30).r.tricks, 0, 'gliding along earns none')
+})

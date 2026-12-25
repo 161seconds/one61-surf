@@ -4,7 +4,8 @@ import { makeSwell } from '../src/wave.js'
 import { newRide, step } from '../src/ride.js'
 import { pilot } from '../src/pilot.js'
 import { BIND, BONES, J, bodyMesh, boneMatrices } from '../src/body.js'
-import { boardMesh } from '../src/board.js'
+import { boardMesh, outline, widthAt } from '../src/board.js'
+import { BOARDS } from '../src/gear.js'
 import { createPose } from '../src/pose.js'
 import { waterAt } from '../src/camera.js'
 
@@ -40,6 +41,17 @@ test('the body is one closed skin with the size and volume of a grown person', (
   assert.ok(top > 1.62 && top < 1.85, `height ${top.toFixed(2)} m`)
 })
 
+test('under the shorts are bare legs for long trousers to hang on', () => {
+  const m = bodyMesh(), wide = (p, from, to) => { let most = 0; for (let i = 0; i < p.length / 3; i++) { const [x, y, z] = at(p, i); if (y > from && y < to && x > 0 && x < 0.3) most = Math.max(most, Math.hypot(x - 0.092 - (0.92 - y) * 0.07, z - (0.92 - y) * 0.04)) } return most }
+  assert.ok(wide(m.pos, 0.64, 0.67) > wide(m.pos, 0.6, 0.63) + 0.012, 'the shorts have a hem')
+  assert.ok(Math.abs(wide(m.bare, 0.64, 0.67) - wide(m.bare, 0.6, 0.63)) < 0.011, `a ledge of ${(wide(m.bare, 0.64, 0.67) - wide(m.bare, 0.6, 0.63)).toFixed(3)} m is left`)
+  let moved = 0
+  for (let i = 0; i < m.pos.length / 3; i++) {
+    const p = at(m.pos, i), d = dist(p, at(m.bare, i)), n = at(m.bareNrm, i); if (d > 0.01) moved++
+    assert.ok(d < 0.07 && Math.abs(Math.hypot(...n) - 1) < 1e-3); if (p[1] > 1.05 || p[1] < 0.6 || Math.abs(p[0]) > 0.3) assert.equal(d, 0)
+  }
+  assert.ok(moved > 400, `${moved} points moved`)
+})
 test('skin weights add up to one and only use real bones', () => {
   const m = bodyMesh()
   for (let i = 0; i < m.weights.length; i += 4) {
@@ -57,11 +69,22 @@ test('in the pose it was modelled in, no bone moves', () => {
   }
 })
 
-test('the board is a closed hull that would float', () => {
-  const m = boardMesh()
+for (const { name, shape } of BOARDS) test(`${name} is a closed hull that would float, with room for both feet and its fins under water`, () => {
+  const m = boardMesh(shape), { half } = shape
   assert.ok(closed(m.index.slice(0, m.hull)), 'the hull leaks')
   const v = volume(m.pos, m.index.slice(0, m.hull)) * 1000
-  assert.ok(v > 30 && v < 65, `volume ${v.toFixed(1)} litres`)
+  assert.ok(v > 26 && v < 75, `volume ${v.toFixed(1)} litres`)
+  for (let i = 0; i < m.pos.length; i += 3) { assert.ok(Math.abs(m.pos[i]) <= half + 1e-6 && Math.abs(m.pos[i + 2]) <= shape.width + 1e-6); assert.ok(Number.isFinite(m.nrm[i]) && Math.abs(Math.hypot(m.nrm[i], m.nrm[i + 1], m.nrm[i + 2]) - 1) < 1e-3) }
+  // The rider stands 31 cm in front of the middle and 42 cm behind it (pose.js), feet across the board.
+  for (const x of [0.31, -0.42]) { const w = widthAt(shape, x); assert.ok(w > 0.2, `only ${(w * 200).toFixed(0)} cm wide at ${x}`) }
+  const rest = [...m.index.slice(m.hull)]; assert.ok(rest.length > 0); for (const [x, z] of shape.fins) { assert.ok(Math.abs(z) < widthAt(shape, x) - 0.02, `a fin at ${x} sticks out sideways`); assert.ok(rest.some(i => Math.abs(m.pos[i * 3] - x) < 0.2 && m.pos[i * 3 + 1] < -0.06), `no fin at ${x}`) }
+})
+test('the outline drawn in the shop is the edge of the board itself', () => {
+  for (const { id, shape } of BOARDS) {
+    const m = boardMesh(shape), line = outline(shape), wide = Math.max(...line.map(p => p[1])), long = Math.max(...line.map(p => p[0]))
+    let z = 0, x = 0; for (let i = 0; i < m.pos.length; i += 3) { x = Math.max(x, m.pos[i]); z = Math.max(z, m.pos[i + 2]) }
+    assert.ok(Math.abs(wide - z) < 0.004 && Math.abs(long - x) < 0.004, id); assert.ok(line.every(([a, b]) => line.some(([c, d]) => Math.abs(a - c) < 1e-9 && Math.abs(b + d) < 1e-9)), `${id} is lopsided`)
+  }
 })
 
 test('through a whole ride the limbs keep their length and both feet stay on the board', () => {

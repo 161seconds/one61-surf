@@ -2,7 +2,7 @@
 import { WORLD } from './wave.js'
 import { Program, mesh } from './gl.js'
 import { fbm, mix, noise, smooth } from './math.js'
-import { BAY_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
+import { BAY_GLSL, SHADOW_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
 import { WAVE_GLSL } from './shaders/wave.glsl.js'
 
 const COLS = 320
@@ -31,7 +31,7 @@ void main() {
   vGround = p; vPos = bay(p); gl_Position = uViewProj * vec4(vPos, 1.);
 }`
 
-const FRAGMENT = WAVE_GLSL + SKY_GLSL + /* glsl */`
+const FRAGMENT = WAVE_GLSL + SKY_GLSL + SHADOW_GLSL + /* glsl */`
 in vec3 vPos, vNormal, vGround; out vec4 color;
 uniform sampler2D uNoise, uFoam; uniform vec3 uCam; uniform float uTime;
 void main() {
@@ -59,7 +59,7 @@ void main() {
   float reef = smoothstep(1., 2.6, depth) * smoothstep(.44, .62, n4.g * .5 + n1.r * .36 + n2.g * .14);
   base = mix(base, vec3(.16, .15, .10) * (.6 + n2.r), reef * .8);
   vec3 sky = skyAt(normalize(vec3(N.x, max(N.y, .15), N.z)), 6.5);
-  float sun = max(dot(N, uSunDir), 0.) * mix(.12, 1., propShade(p));
+  float sun = max(dot(N, uSunDir), 0.) * mix(.12, 1., propShade(p)) * riderShadow(vPos);
   if (depth > 0.) {   // sunlight focused by the ripples above
     float a = texture(uFoam, p * ${146 / 1024} + uTime * .017).r, b = texture(uFoam, p * ${197 / 1024} - uTime * .021).r;
     sun *= .55 + 1.8 * pow(min(a, b) * 1.25, 3.) * exp(-depth * .25);

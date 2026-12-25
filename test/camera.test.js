@@ -18,26 +18,28 @@ function hidden(w, a, b, waveX) {
   for (let i = 0; i <= 80; i++) { const t = i / 80, now = side(w, a.map((v, k) => v + (b[k] - v) * t), waveX); if (now && last && now !== last) return true; if (now || i === 0) last = now; else last = 0 }
   return false
 }
-function film(w, keys, seconds) {
-  const r = newRide(w), cam = createCamera(), shots = []
+const fromFront = () => Object.assign(createCamera(), { front: true })
+function film(w, keys, seconds, make = createCamera) {
+  const r = newRide(w), cam = make(), shots = []
   for (let t = 0; t < seconds; t += FRAME) {
     for (let i = 0; i < 2; i++) step(r, typeof keys === 'function' ? keys(r) : { ...NONE, ...keys }, FRAME / 2)
     cam.update(r, FRAME)
     if (r.state !== 'ride') break
-    if (t > 1) shots.push({ t, r: { ...r }, eye: [...cam.view.eye], at: [...cam.view.at], hid: hidden(w, cam.view.eye, [r.x, r.y + 1, r.z], r.waveX) })
+    if (t > 1) shots.push({ t, r: { ...r }, eye: [...cam.view.eye], at: [...cam.view.at], fov: cam.view.fov, hid: hidden(w, cam.view.eye, [r.x, r.y + 1, r.z], r.waveX) })
   }
   return shots
 }
 
-for (const [name, keys, seconds] of [['waiting for the tube', { stall: 1 }, 14], ['the autopilot', pilot, 27]]) for (const sea of [{}, { slope: 0.24 }, { swell: 5.4 }]) {
-  test(`${name}, ${JSON.stringify(sea)}: the lip never stays between the camera and the rider`, () => {
-    const w = makeSwell(sea), shots = film(w, keys, seconds); let run = 0, worst = 0
+for (const [from, make] of [['behind', createCamera], ['the front', fromFront]]) for (const [name, keys, seconds] of [['waiting for the tube', { stall: 1 }, 14], ['the autopilot', pilot, 27]]) for (const sea of [{}, { slope: 0.24 }, { swell: 5.4 }]) {
+  const w = makeSwell(sea); let done; const once = () => done ??= film(w, keys, seconds, make)
+  test(`from ${from}, ${name}, ${JSON.stringify(sea)}: the lip never stays between the camera and the rider`, () => {
+    const shots = once(); let run = 0, worst = 0
     for (const s of shots) { run = s.hid ? run + 1 : 0; worst = Math.max(worst, run) }
     if (keys.stall) assert.ok(shots.some(s => s.r.covered), 'never got covered')
     assert.ok(worst <= 12, `hidden for ${worst} frames in a row`)
   })
-  test(`${name}, ${JSON.stringify(sea)}: the camera keeps out of the water and moves smoothly`, () => {
-    const w = makeSwell(sea), shots = film(w, keys, seconds)
+  test(`from ${from}, ${name}, ${JSON.stringify(sea)}: the camera keeps out of the water and moves smoothly`, () => {
+    const shots = once()
     for (let i = 1; i < shots.length; i++) {
       const { eye, r, t } = shots[i], c = contact(w, ...eye, r.waveX, eye[0], eye[2], {}), was = shots[i - 1]
       assert.ok(eye[1] > waterAt(w, eye[0], eye[2], r.waveX) + 0.1 || c.gap > 0.12, `eye under water at ${t.toFixed(2)}`)
@@ -48,13 +50,14 @@ for (const [name, keys, seconds] of [['waiting for the tube', { stall: 1 }, 14],
 }
 
 // The player drags the seabed as fast as they like; the sea follows within a second or so.
-for (const [name, make] of [['the chase camera', createCamera], ['every title camera', createDirector]]) for (const [from, to] of [[{ slope: 0.06, swell: 5.4 }, { slope: 0.26 }], [{ slope: 0.26, swell: 5.4 }, { slope: 0.06, swell: 3.2 }], [{ angle: 50 }, { angle: 62 }]]) {
+for (const [name, make] of [['the chase camera', createCamera], ['the camera in front', fromFront], ['every title camera', createDirector]]) for (const [from, to] of [[{ slope: 0.06, swell: 5.4 }, { slope: 0.26 }], [{ slope: 0.26, swell: 5.4 }, { slope: 0.06, swell: 3.2 }], [{ angle: 50 }, { angle: 62 }]]) {
   test(`${name} keeps the rider in the picture from ${JSON.stringify(from)} to ${JSON.stringify(to)}`, () => {
     for (let at = 4; at < 44; at += 5) {
       let sea = { ...DEFAULTS, ...from }; const goal = { ...sea, ...to }, r = newRide(makeSwell(sea)), cam = make()
       for (let t = 0; t < at + 3; t += FRAME) {
         if (t > at) { for (const k in goal) sea[k] += (goal[k] - sea[k]) * (1 - Math.exp(-FRAME / 0.45)); retune(r, makeSwell(sea)) }
         step(r, pilot(r), FRAME / 2); step(r, pilot(r), FRAME / 2); if (r.state !== 'ride') break
+        if (t < at - 3 && make !== createDirector) continue                          // these two forget the past within a second
         cam.update(r, FRAME); if (t < at) continue
         const { eye, at: to, fov } = cam.view, a = to.map((v, i) => v - eye[i]), b = [r.x - eye[0], r.y + 0.8 - eye[1], r.z - eye[2]]
         const angle = Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / Math.hypot(...a) / Math.hypot(...b)))
@@ -64,3 +67,24 @@ for (const [name, make] of [['the chase camera', createCamera], ['every title ca
     }
   })
 }
+
+for (const sea of [{}, { slope: 0.06 }, { slope: 0.26 }, { swell: 3.2 }, { swell: 5.4 }]) test(`from the front, ${JSON.stringify(sea)}: the rider comes towards the camera and stays in the middle of the picture`, () => {
+  const shots = film(makeSwell(sea), pilot, 27, fromFront); assert.ok(shots.length > 600)
+  let off = 0
+  for (const { r, eye, at, fov, t } of shots) {
+    const away = Math.hypot(eye[0] - r.x, eye[1] - r.y - 0.8, eye[2] - r.z); assert.ok(eye[0] - r.x > 1.5, `not in front at ${t.toFixed(2)} s`); assert.ok(away > 2.2 && away < 10, `${away.toFixed(1)} m away at ${t.toFixed(2)} s`)
+    const a = at.map((v, i) => v - eye[i]), b = [r.x - eye[0], r.y + 0.8 - eye[1], r.z - eye[2]], angle = Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / Math.hypot(...a) / Math.hypot(...b)))
+    if (angle > fov * 0.42) off++
+  }
+  assert.ok(off / shots.length < 0.03, `near the edge ${(100 * off / shots.length).toFixed(0)}% of the time`)
+})
+for (const [from, make, way] of [['behind', createCamera, -1], ['the front', fromFront, 1]]) test(`after a fall the camera stays on its own side, above the water: from ${from}`, () => {
+  const w = makeSwell(), r = newRide(w), cam = make(); let t = 0
+  for (; t < 40 && !(r.state === 'fall' && r.fallT > 5); t += FRAME) {
+    for (let i = 0; i < 2; i++) step(r, { ...NONE, stall: 1 }, FRAME / 2)
+    const chest = [r.x, 0.3, r.z]; cam.update(r, FRAME, chest); if (r.state !== 'fall' || cam.view.white > 0.9) continue
+    const { eye } = cam.view; assert.ok(eye[1] > waterAt(w, eye[0], eye[2], r.waveX) + 0.1, `under water ${r.fallT.toFixed(2)} s after the fall`)
+    if (r.fallT > 1) assert.ok((eye[0] - chest[0]) * way > 1, `on the wrong side ${r.fallT.toFixed(2)} s after the fall`)
+  }
+  assert.ok(r.fallT > 4)
+})

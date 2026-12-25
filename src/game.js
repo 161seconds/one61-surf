@@ -1,6 +1,7 @@
-// What happens when: the title with the autopilot riding, the run, the fall, the result. No WebGL and no DOM in here.
+// What happens when: the title with the autopilot riding, the run, the fall, the result, the shop. No WebGL and no DOM in here.
 import { DEFAULTS, makeSwell } from './wave.js'
 import { newRide, retune, step } from './ride.js'
+import { createLocker } from './locker.js'
 import { pilot } from './pilot.js'
 import { clamp } from './math.js'
 
@@ -8,7 +9,7 @@ const STEP = 1 / 120, SPLASH = 1.9, GLIDE = 0.45          // physics step, secon
 export const RANGE = { swell: [3.2, 5.4], slope: [0.06, 0.26], angle: [50, 62] }
 
 // store: { get(), set(value) } keeps the best score between visits; it may throw when the browser forbids it.
-export function createGame({ store }) {
+export function createGame({ store, locker = createLocker({ get: () => null, set() {} }) }) {
   let w = makeSwell(), goal = { ...DEFAULTS }, sea = { ...DEFAULTS }, best = 0
   try { const n = Number(store.get()); if (Number.isFinite(n) && n > 0) best = Math.round(n) } catch {}
 
@@ -19,8 +20,15 @@ export function createGame({ store }) {
     reshape(change) {
       for (const k in RANGE) if (Number.isFinite(change[k])) goal = { ...goal, [k]: clamp(change[k], ...RANGE[k]) }
     },
-    start() { game.ride = newRide(w, { waveX: game.ride.waveX }); game.mode = 'ride'; game.result = null },
-    toTitle() { game.start(); game.mode = 'title' },
+    // Every way out of a ride pays the coins it earned and says how many: starting over, going home, into the shop.
+    start(mode = 'ride') {
+      const coins = game.cash()
+      game.ride = newRide(w, { waveX: game.ride.waveX, board: locker.wearing.board }); game.mode = mode; game.result = null
+      return coins
+    },
+    toTitle: () => game.start('title'), toShop: () => game.start('shop'),
+    // Changes the points from tricks into coins, once; the autopilot's do not count.
+    cash() { if (game.mode !== 'ride') return 0; const coins = locker.earn(game.ride.tricks); game.ride.tricks = 0; return coins },
     update(keys, dt) {
       const events = []
       if (Object.keys(RANGE).some(k => Math.abs(goal[k] - sea[k]) > 1e-4 * goal[k])) {
@@ -29,11 +37,12 @@ export function createGame({ store }) {
         w = makeSwell(sea); events.push({ type: 'sea' })
         if (game.ride.state === 'ride') retune(game.ride, w); else game.ride.w = w
       }
-      const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)), { ride } = game
-      for (let i = 0; i < n; i++) { step(ride, game.mode === 'title' ? pilot(ride) : keys, dt / n); events.push(...ride.events) }
+      const { ride, mode } = game; if (mode === 'shop') return events            // the wave waits while the customer looks around
+      const n = Math.max(1, Math.ceil(dt / STEP - 1e-6))
+      for (let i = 0; i < n; i++) { step(ride, mode === 'title' ? pilot(ride) : keys, dt / n); events.push(...ride.events) }
       if (ride.state === 'fall') {
-        if (game.mode === 'title') { game.toTitle(); events.push({ type: 'cut' }) }
-        else if (game.mode === 'ride' && ride.fallT > SPLASH) finish()
+        if (mode === 'title') { game.toTitle(); events.push({ type: 'cut' }) }
+        else if (mode === 'ride' && ride.fallT > SPLASH) finish()
       }
       return events
     },
@@ -41,7 +50,7 @@ export function createGame({ store }) {
   function finish() {
     const r = game.ride, score = Math.round(r.score), record = score > best
     if (record) { best = score; try { store.set(String(score)) } catch {} }
-    game.result = { score, record, cause: r.cause, longestTube: r.longestTube, distance: r.distance, seconds: r.t - r.fallT }
+    game.result = { score, record, coins: game.cash(), cause: r.cause, longestTube: r.longestTube, distance: r.distance, seconds: r.t - r.fallT }
     game.mode = 'over'
   }
   return game

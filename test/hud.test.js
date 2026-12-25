@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { praise, story } from '../src/hud.js'
+import { climb, praise, story, viewed, wages } from '../src/hud.js'
 
 test('praise names the trick in plain words', () => {
   assert.equal(praise({ type: 'turn' }), 'Quẹo trên mép sóng')
@@ -15,4 +15,14 @@ test('the result tells the ride, then how to avoid that fall next time', () => {
   assert.equal(story({ ...run, cause: 'swallowed' }), 'Lướt 1.234 m trong 62 giây. Quay lên triền sóng trước khi bọt trắng đuổi kịp.')
   assert.equal(story({ ...run, cause: 'crooked' }), 'Lướt 1.234 m trong 62 giây. Thôi xoay trước khi chạm nước, ván sẽ tự thẳng lại.')
   assert.equal(story({ ...run, cause: 'lost' }), 'Lướt 1.234 m trong 62 giây. Lao xuống sớm hơn để không trượt qua lưng sóng.')
+})
+test('the result says what the ride brought home, or how to earn', () => {
+  assert.equal(wages(12, 1149), '+12 xu sò, giờ có 1.149'); assert.equal(wages(0, 149), 'Chưa được xu nào. Quẹo, chui ống hay bay mới ra xu.')
+})
+test('from the front the hint turns the arrows round, the way the keys are', () => {
+  assert.equal(climb(false), 'Giữ ← để leo lên triền sóng, → để lao xuống'); assert.equal(climb(true), 'Giữ → để leo lên triền sóng, ← để lao xuống')
+})
+test('changing the view says at once which way is up, for keys and for a thumb', () => {
+  assert.equal(viewed(true, false), 'Nhìn từ trước: → leo lên, ← lao xuống'); assert.equal(viewed(false, false), 'Nhìn từ sau: ← leo lên, → lao xuống')
+  assert.equal(viewed(true, true), 'Nhìn từ trước: kéo phải leo lên, kéo trái lao xuống'); assert.equal(viewed(false, true), 'Nhìn từ sau: kéo trái leo lên, kéo phải lao xuống')
 })

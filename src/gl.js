@@ -4,7 +4,7 @@ export function createGL(canvas) {
   if (!gl) throw new Error('Trình duyệt chưa bật WebGL2.')
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('Card màn hình không vẽ được texture số thực (EXT_color_buffer_float).')
   gl.getExtension('OES_texture_float_linear')
-  gl.getExtension('KHR_parallel_shader_compile')
+  gl.parallel = gl.getExtension('KHR_parallel_shader_compile')
   gl.aniso = gl.getExtension('EXT_texture_filter_anisotropic')
   gl.emptyVao = gl.createVertexArray()
   return gl
@@ -34,7 +34,7 @@ export class Program {
     })
     gl.linkProgram(p)
   }
-  get ready() { return this.gl.getProgramParameter(this.p, 0x91B1) !== false }   // COMPLETION_STATUS_KHR
+  get ready() { return !this.gl.parallel || this.gl.getProgramParameter(this.p, 0x91B1) !== false }   // COMPLETION_STATUS_KHR
   link() {
     const { gl, p } = this
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
@@ -113,11 +113,12 @@ export function mesh(gl, attributes, index, { dynamic = [] } = {}) {
     gl.vertexAttribPointer(loc, size, data instanceof Uint8Array ? gl.UNSIGNED_BYTE : gl.FLOAT, normalized, 0, 0)
     if (divisor) { gl.vertexAttribDivisor(loc, divisor); instances = data.length / size } else count = data.length / size
   }
-  if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); count = index.length }
+  if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.index = gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); count = index.length }
   gl.bindVertexArray(null)
   const type = index instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT
   return { count, instances,
     update(name, data) { gl.bindBuffer(gl.ARRAY_BUFFER, buffers[name]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data) },
+    free() { gl.deleteVertexArray(vao); Object.values(buffers).forEach(b => gl.deleteBuffer(b)) },
     draw(n = instances) {
       gl.bindVertexArray(vao)
       if (instances) { if (n) index ? gl.drawElementsInstanced(gl.TRIANGLES, count, type, 0, n) : gl.drawArraysInstanced(gl.TRIANGLES, 0, count, n) }

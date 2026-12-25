@@ -8,6 +8,7 @@ export const J = Object.fromEntries(NAMES.map((n, i) => [n, i]))
 
 const go = (p, d, l) => { const n = norm(d); return [p[0] + n[0] * l, p[1] + n[1] * l, p[2] + n[2] * l] }
 const flip = p => [-p[0], p[1], p[2]]
+const hyp = (x, y, z) => Math.sqrt(x * x + y * y + z * z)      // Math.hypot is several times slower, and this runs a million times
 const B = { pelvis: [0, 0.96, 0], spine: [0, 1.12, 0], chest: [0, 1.32, -0.01], neck: [0, 1.47, -0.01], head: [0, 1.62, 0.02], face: [0, 1.62, 0.12], shL: [0.17, 1.41, -0.015], hipL: [0.092, 0.92, 0] }
 B.elL = go(B.shL, [0.7, -0.71, -0.06], 0.285); B.wrL = go(B.elL, [0.68, -0.7, 0.2], 0.255); B.haL = go(B.wrL, [0.66, -0.7, 0.25], 0.085)
 B.knL = go(B.hipL, [0.07, -1, 0.04], 0.43); B.anL = go(B.knL, [0.03, -1, -0.07], 0.42); B.toL = [B.anL[0] + 0.02, B.anL[1] - 0.055, B.anL[2] + 0.15]
@@ -62,12 +63,12 @@ function shapes() {
   const pair = (bone, c, r) => list.push([bone, 'ell', c, r], [bone, 'ell', flip(c), r])
   list.push(['pelvis', 'ell', [0, 0.965, -0.005], [0.138, 0.105, 0.098]], ['spine', 'ell', [0, 1.11, -0.002], [0.118, 0.15, 0.082]],
     ['chest', 'ell', [0, 1.29, -0.005], [0.145, 0.15, 0.096]], ['chest', 'ell', [0, 1.392, -0.018], [0.158, 0.06, 0.066]],
-    ['chest', 'cap', [0, 1.42, -0.018], [0, 1.49, -0.008], 0.055, 0.047], ['head', 'cap', [0, 1.49, -0.008], [0, 1.57, 0.004], 0.047, 0.047],
+    ['chest', 'cap', [0, 1.42, -0.018], [0, 1.49, -0.008], 0.052, 0.043], ['head', 'cap', [0, 1.49, -0.008], [0, 1.57, 0.004], 0.043, 0.043],
     ['head', 'ell', [0, 1.648, -0.002], [0.072, 0.09, 0.09]], ['head', 'ell', [0, 1.595, 0.034], [0.052, 0.074, 0.058]], ['head', 'ell', [0, 1.618, 0.097], [0.011, 0.02, 0.014]],
-    ['head', 'ell', [0, 1.672, -0.018], [0.08, 0.082, 0.094]])
-  pair('head', [0.074, 1.625, 0], [0.01, 0.026, 0.017])
+    ['head', 'ell', [0, 1.686, -0.018], [0.083, 0.084, 0.097]], ['head', 'ell', [0, 1.72, 0.046], [0.06, 0.028, 0.042]])      // hair
+  pair('head', [0.081, 1.625, -0.006], [0.011, 0.03, 0.02]); both('chest', 'cap', [0.03, 1.462, -0.022], [0.145, 1.418, -0.02], 0.036, 0.034)
   pair('pelvis', [0.066, 0.92, -0.042], [0.074, 0.082, 0.07]); pair('chest', [0.066, 1.335, 0.052], [0.066, 0.05, 0.036]); pair('chest', [0.08, 1.27, -0.045], [0.06, 0.12, 0.042])
-  both('arm', 'cap', B.shL, B.elL, 0.046, 0.034); both('arm', 'ell', [0.178, 1.408, -0.015], [0.054, 0.058, 0.054]); both('arm', 'ell', mid(B.shL, B.elL, 0.5, [0, 0, 0.012]), [0.04, 0.052, 0.036])
+  both('arm', 'cap', B.shL, B.elL, 0.046, 0.034); both('arm', 'ell', [0.172, 1.395, -0.015], [0.051, 0.052, 0.05]); both('arm', 'ell', mid(B.shL, B.elL, 0.5, [0, 0, 0.012]), [0.04, 0.052, 0.036])
   both('fore', 'cap', B.elL, B.wrL, 0.035, 0.022); both('fore', 'ell', mid(B.elL, B.wrL, 0.27), [0.036, 0.055, 0.036])
   const palm = B.haL, tip = go(palm, [0.62, -0.72, 0.3], 0.085)
   both('hand', 'cap', B.wrL, palm, 0.02, 0.026); both('hand', 'cap', palm, [tip[0], tip[1], tip[2] + 0.018], 0.02, 0.011); both('hand', 'cap', palm, [tip[0], tip[1], tip[2] - 0.022], 0.02, 0.01)
@@ -80,23 +81,23 @@ function shapes() {
   return list.map(([bone, kind, a, b, ra, rb]) => {
     const id = BONES.indexOf(bone)
     if (kind === 'ell') return { id, at: (x, y, z) => {
-      const px = (x - a[0]) / b[0], py = (y - a[1]) / b[1], pz = (z - a[2]) / b[2], k = Math.hypot(px, py, pz)
-      return k < 1e-6 ? -Math.min(...b) : k * (k - 1) / Math.hypot(px / b[0], py / b[1], pz / b[2])
+      const px = (x - a[0]) / b[0], py = (y - a[1]) / b[1], pz = (z - a[2]) / b[2], k = hyp(px, py, pz)
+      return k < 1e-6 ? -Math.min(...b) : k * (k - 1) / hyp(px / b[0], py / b[1], pz / b[2])
     } }
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l2 = dx * dx + dy * dy + dz * dz
     return { id, at: (x, y, z) => {
       x -= a[0]; y -= a[1]; z -= a[2]; const t = Math.min(1, Math.max(0, (x * dx + y * dy + z * dz) / l2))
-      return Math.hypot(x - t * dx, y - t * dy, z - t * dz) - ra - (rb - ra) * t
+      return hyp(x - t * dx, y - t * dy, z - t * dz) - ra - (rb - ra) * t
     } }
   })
 }
 
-// Board shorts: a loose sleeve round each thigh with a clean hem.
+// Board shorts: a loose sleeve round each thigh with a clean hem. Long trousers hang on the leg inside it instead (bare).
 const HEM = 0.66, dirL = norm(sub(B.knL, B.hipL)), dirR = flip(dirL)
 function shorts(x, y, z) {
   const side = x < 0 ? -1 : 1, d = side > 0 ? dirL : dirR, a = side > 0 ? B.hipL : B.hipR
   const px = x - a[0], py = y - a[1], pz = z - a[2], t = px * d[0] + py * d[1] + pz * d[2]
-  const r = Math.hypot(px - t * d[0], py - t * d[1], (pz - t * d[2]) * 0.96), tube = r - 0.094 + 0.02 * Math.min(1, Math.max(0, t / 0.3))
+  const r = hyp(px - t * d[0], py - t * d[1], (pz - t * d[2]) * 0.96), tube = r - 0.094 + 0.02 * Math.min(1, Math.max(0, t / 0.3))
   return Math.max(tube, t - HEM * LENGTH.thigh, -0.03 - t)
 }
 
@@ -121,8 +122,9 @@ export function bodyMesh() {
     }
   }
   // Surface nets: one vertex per cell the skin passes through, one quad per grid edge it crosses.
-  const vert = new Int32Array(d.length).fill(-1), pos = [], index = [], v = new Float32Array(8)
+  const vert = new Int32Array(d.length).fill(-1), pos = [], index = [], v = new Float32Array(8), away = at => Math.abs(d[at]) > 3 * CELL
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    if (away(id(i, j, k))) continue
     let inside = 0, n = 0, x = 0, y = 0, z = 0
     for (let c = 0; c < 8; c++) if ((v[c] = d[id(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2))]) < 0) inside++
     if (inside === 0 || inside === 8) continue
@@ -135,6 +137,7 @@ export function bodyMesh() {
   }
   const quad = (a, b, c, e, out) => out ? index.push(a, b, c, a, c, e) : index.push(a, c, b, a, e, c)
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    if (away(id(i, j, k))) continue
     const s = d[id(i, j, k)] < 0
     if (s !== d[id(i + 1, j, k)] < 0) quad(vert[id(i, j - 1, k - 1)], vert[id(i, j, k - 1)], vert[id(i, j, k)], vert[id(i, j - 1, k)], s)
     if (s !== d[id(i, j + 1, k)] < 0) quad(vert[id(i - 1, j, k - 1)], vert[id(i - 1, j, k)], vert[id(i, j, k)], vert[id(i, j, k - 1)], s)
@@ -158,5 +161,15 @@ export function bodyMesh() {
     top.forEach((b, k) => { const v = Math.round(share[k] / sum * 255); bones[i * 4 + k] = b; weights[i * 4 + k] = v; left -= v })
     weights[i * 4] += left
   }
-  return cached = { pos: new Float32Array(pos), nrm, bones, weights, index: new Uint16Array(index) }
+  // The same skin with the shorts taken off: their points sink to the leg along the slope of its distance field.
+  const bare = new Float32Array(pos), bareNrm = new Float32Array(nrm), legs = parts.filter(p => /pelvis|spine|thigh|shin/.test(BONES[p.id]))
+  const depth = (x, y, z) => { let sum = 1e-30; for (const p of legs) sum += Math.exp(-MELT * p.at(x, y, z)); return -Math.log(sum) / MELT }
+  const slope = (x, y, z, d) => norm([depth(x + 0.002, y, z) - d, depth(x, y + 0.002, z) - d, depth(x, y, z + 0.002) - d])
+  for (let i = 0; i < n; i++) {
+    let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], d = 0, s = null
+    if (y > 1.02 || y < 0.6 || Math.abs(x) > 0.3 || (d = depth(x, y, z)) < 0.0015) continue
+    for (let k = 0; k < 3; k++) { s = slope(x, y, z, d); x -= s[0] * d; y -= s[1] * d; z -= s[2] * d; d = depth(x, y, z) }
+    bare.set([x, y, z], i * 3); bareNrm.set(slope(x, y, z, d), i * 3)
+  }
+  return cached = { pos: new Float32Array(pos), nrm, bare, bareNrm, bones, weights, index: new Uint16Array(index) }
 }

@@ -59,3 +59,29 @@ test('impossible seas are held inside the range that can be ridden', () => {
   const g = createGame({ store: memory() }); g.reshape({ slope: 9, swell: -3, angle: NaN, nonsense: 4 }); run(g, 5)
   assert.ok(g.sea.slope <= 0.26 && g.sea.swell >= 3.2 && g.sea.angle === 56 && !('nonsense' in g.sea))
 })
+
+// Coins: a hundred points from tricks are worth one, however the ride ends.
+import { createLocker } from '../src/locker.js'
+const withLocker = (coins = 0) => { const locker = createLocker(memory(JSON.stringify({ coins }))); return { locker, g: createGame({ store: memory(), locker }) } }
+const fallOff = g => { for (let i = 0; i < 60 / DT && g.mode === 'ride'; i++) g.update(STALL, DT) }
+
+test('a fall pays the coins once and the result says how many', () => {
+  const { g, locker } = withLocker(5); g.start(); g.ride.tricks = 1234; fallOff(g)
+  const got = g.result.coins; assert.ok(got === 12 || got > 12 && g.ride.longestTube > 0.5, `${got} coins`); assert.equal(locker.coins, 5 + got)
+  g.start(); g.toTitle(); g.toShop(); assert.equal(locker.coins, 5 + got, 'paid again')
+})
+test('starting over, going home or into the shop in the middle of a ride pays as well', () => {
+  for (const leave of ['start', 'toTitle', 'toShop']) { const { g, locker } = withLocker(); g.start(); run(g, 1); g.ride.tricks = 777; assert.equal(g[leave](), 7, leave); assert.equal(locker.coins, 7, leave); assert.equal(g.ride.tricks, 0) }
+})
+test('the autopilot behind the title earns nothing', () => {
+  const { g, locker } = withLocker(); run(g, 40); assert.ok(g.ride.tricks > 500); assert.equal(g.start(), 0); assert.equal(locker.coins, 0)
+})
+test('the ride that is abandoned leaves the best score as it was', () => { const { g } = withLocker(); g.start(); g.ride.score = 9000; g.start(); assert.equal(g.best, 0) })
+test('the sea waits while the customer looks around, and earns nothing', () => {
+  const { g, locker } = withLocker(); g.toShop(); const { t } = g.ride, x = g.ride.waveX
+  const events = run(g, 90, { ...IDLE, steer: -1, stall: 1 }); assert.equal(g.mode, 'shop'); assert.equal(g.ride.t, t); assert.equal(g.ride.waveX, x); assert.deepEqual(events, []); assert.equal(locker.coins, 0)
+  g.toTitle(); assert.equal(g.ride.waveX, x, 'the coast jumped'); run(g, 2); assert.ok(g.ride.waveX > x)
+})
+test('the ride uses the board that is worn', () => {
+  const { g, locker } = withLocker(300); g.start(); assert.equal(g.ride.board.id, 'mat-thuyen'); locker.buy('board', 'la-chuoi'); g.start(); assert.equal(g.ride.board.id, 'la-chuoi')
+})

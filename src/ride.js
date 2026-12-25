@@ -1,21 +1,22 @@
 // The rider: a board sliding on the moving wave. Gravity pulls it down the face, the rail stops it slipping sideways,
 // drag eats the speed. No WebGL and no DOM in here, so the whole ride can run in tests.
 import { G, bumpAt, contact, crestFrame, crestX, curtainAt, dropTime, placeAt, restAt, surface } from './wave.js'
+import { BOARDS } from './gear.js'
 
 const TRIM = 0.42                       // height on the face (0 = trough, 1 = crest) the board settles at by itself
-const TURN = 2.7, SNAP = 5              // steering and lip-turn rates, rad/s
+const TURN = 2.7, SNAP = 5, SPIN = 7    // steering, lip-turn and spin rates, rad/s; the board changes them a little
 const DRAG = 0.0165, GRIP = 7.5, TOP_SPEED = 22
 const COMBO_TIME = 4.5
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const ease = (dt, tau) => 1 - Math.exp(-dt / tau)
 
-export function newRide(w, { waveX = 0 } = {}) {
+export function newRide(w, { waveX = 0, board = BOARDS[0] } = {}) {
   const s = w.breakLine(waveX + crestX(w, w.breakS)) + 6, [x, z] = restAt(w, s, 3.4, waveX)
-  const r = { w, waveX, slip: [0, 0], state: 'ride', cause: '', t: 0, x, y: 0, z, vx: w.V, vy: 0, vz: 0, gx: x, gz: z,
+  const r = { w, waveX, board, slip: [0, 0], state: 'ride', cause: '', t: 0, x, y: 0, z, vx: w.V, vy: 0, vz: 0, gx: x, gz: z,
     yaw: 0, yawRate: 0, climb: 0, height: 0, ahead: 0, speed: w.V, side: 0, gap: 0, nx: 0, ny: 1, nz: 0,
     air: false, trick: false, airT: 0, spin: 0, snapping: false, steer: 0, stalling: false, covered: false, tubeT: 0, held: 0,
-    score: 0, combo: 1, comboT: 0, last: '', worth: 1, distance: 0, longestTube: 0, events: [], c: {} }
+    score: 0, tricks: 0, combo: 1, comboT: 0, last: '', worth: 1, distance: 0, longestTube: 0, events: [], c: {} }
   touch(r); land(r); r.height = r.y / r.c.H
   return r
 }
@@ -34,7 +35,7 @@ function award(r, type, points, extra) {
   r.worth = again ? Math.max(0.2, r.worth * 0.75) : 1
   r.last = type; r.comboT = COMBO_TIME
   points = Math.round(points * r.worth) * r.combo
-  r.score += points
+  r.score += points; r.tricks += points
   r.events.push({ type, points, combo: r.combo, ...extra })
 }
 
@@ -85,7 +86,7 @@ export function step(r, input, dt) {
     const straight = Math.round(r.spin / (2 * Math.PI)) * 2 * Math.PI
     // The arrow that climbed to the lip does not count: only one pressed in the air spins the board.
     if (Math.sign(input.steer) !== Math.sign(r.steer)) r.steer = 0
-    r.spin += input.steer && r.trick && !r.steer ? input.steer * 7 * dt : (straight - r.spin) * ease(dt, 0.22)
+    r.spin += input.steer && r.trick && !r.steer ? input.steer * SPIN * r.board.spin * dt : (straight - r.spin) * ease(dt, 0.22)
   } else {
     // Heading: 0 points along the beach, negative climbs the face, positive drops down it.
     let want
@@ -96,9 +97,9 @@ export function step(r, input, dt) {
     }
     // The lip throws the board back down the face; a fresh key press takes over again.
     if (r.height < 0.58 || (input.steer && input.steer !== r.steer)) r.snapping = r.snapping && top
-    if (r.snapping) want = clamp((0.8 - r.yaw) * 7, -SNAP, SNAP)
+    if (r.snapping) want = clamp((0.8 - r.yaw) * 7, -SNAP, SNAP) * r.board.turn
     else {
-      if (input.steer) want = input.steer * TURN
+      if (input.steer) want = input.steer * TURN * r.board.turn
       else {
         const lead = clamp((7 - r.ahead) * 0.03, -0.25, 0.2)
         want = clamp((clamp(1.5 * (r.height - TRIM) + 0.4 * r.climb + lead, -1, 1) - r.yaw) * 3.4, -2.4, 2.4)
@@ -121,7 +122,7 @@ export function step(r, input, dt) {
     const stance = input.stall ? 5 : input.pump ? 0.55 : 1
     // Quiet help: the board runs a little freer near the white water and heavier far out on the shoulder.
     const help = input.stall ? 1 : 1 + 0.45 * clamp((r.ahead - 9) / 8, -0.8, 1.8)
-    const brake = along * (1 - 1 / (1 + DRAG * stance * help * Math.abs(along) * dt))
+    const brake = along * (1 - 1 / (1 + DRAG / r.board.glide * stance * help * Math.abs(along) * dt))
     // The rail turns most of the sideways slip into forward speed.
     const stop = slip * ease(dt, 1 / (GRIP * clamp(r.ny / 0.4, 0.15, 1))), kept = 0.8 * (Math.hypot(along, slip) - Math.hypot(along, slip - stop))
     // Leaning hard through the bottom of the face drives the board forward.

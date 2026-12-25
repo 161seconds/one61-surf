@@ -13,7 +13,11 @@
 <body data-mode="loading">
 <canvas id="sea" role="img" aria-label="Bãi biển buổi sớm, một người đang lướt trên con sóng"></canvas>
 
+<!-- Shell coins: one drawing, used wherever a price or the purse stands. -->
+<div hidden><svg><symbol id="shell" viewBox="0 0 24 24"><path d="M12 21.6l-3.6-1.1.4-2C4.5 16.4 1.8 12.9 1.8 9.8c0-1.8 1.2-3 2.8-3C5 4.9 6.3 3.8 8 4c1-1.3 2.4-2 4-2s3 .7 4 2c1.7-.2 3 .9 3.4 2.8 1.6 0 2.8 1.2 2.8 3 0 3.1-2.7 6.6-7 8.7l.4 2z"/><path d="M12 17.5v-12M9.8 17 7.2 7.3M14.2 17l2.6-9.7M7.9 15.6 4.5 10M16.1 15.6l3.4-5.6"/></symbol></svg></div>
+
 <nav id="tools">
+  <button type="button" id="view">Nhìn từ trước <kbd>V</kbd></button>
   <button type="button" id="lab-toggle" aria-expanded="false" aria-controls="lab">Nặn đáy biển <kbd>B</kbd></button>
   <button type="button" id="sound" aria-pressed="false">Tắt tiếng <kbd>M</kbd></button>
 </nav>
@@ -24,12 +28,17 @@
     <svg viewBox="0 0 760 264" aria-hidden="true"><path id="slope" d="M6 236C150 236 214 214 330 172S560 108 756 116" fill="none"/><text dx="0 2 9 8 0 0 2"><textPath href="#slope">Lướt Sóng</textPath></text></svg>
   </h1>
   <p class="lead">Con sóng này dựng từ công thức. Nặn đáy biển, sóng đổi dáng.</p>
-  <button type="button" class="board" id="go">Lướt</button>
+  <div class="ways">
+    <button type="button" class="board" id="go">Lướt</button>
+    <button type="button" class="plain" id="visit">Cửa hàng <kbd>C</kbd></button>
+    <p class="purse"><svg class="shell" aria-hidden="true"><use href="#shell"/></svg><span class="coins">0</span><span class="sr"> xu sò</span></p>
+  </div>
   <p id="load" role="status">Đang dựng sóng</p>
   <dl class="keys">
     <div><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>leo lên, lao xuống triền sóng</dd></div>
     <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>lấy đà, hãm lại chờ ống</dd></div>
     <div><dt><kbd>Space</kbd></dt><dd>bật nhảy, đang bay bấm <kbd>←</kbd> <kbd>→</kbd> để xoay</dd></div>
+    <div><dt><kbd>V</kbd></dt><dd>đổi góc nhìn</dd></div>
   </dl>
   <p class="touch">Kéo ngang để lái, kéo lên lấy đà, kéo xuống hãm lại, chạm nhẹ để bật nhảy.</p>
 </main>
@@ -46,9 +55,26 @@
   <h2></h2>
   <p class="points"></p>
   <p class="best"></p>
+  <p class="wages"><svg class="shell" aria-hidden="true"><use href="#shell"/></svg><span></span></p>
   <p class="story"></p>
-  <button type="button" class="board" id="again">Lướt lại</button>
-  <button type="button" class="plain" id="home">Về màn đầu</button>
+  <div class="ways">
+    <button type="button" class="board" id="again">Lướt lại</button>
+    <button type="button" class="plain" id="spend">Cửa hàng <kbd>C</kbd></button>
+    <button type="button" class="plain" id="home">Về màn đầu</button>
+  </div>
+</section>
+
+<section id="shop" aria-labelledby="shop-name">
+  <header><h2 id="shop-name">Cửa hàng</h2><p class="purse"><svg class="shell" aria-hidden="true"><use href="#shell"/></svg><span class="coins">0</span><span class="sr"> xu sò</span></p></header>
+  <div id="aisles" role="radiogroup" aria-label="Quầy"></div>
+  <div id="racks"></div>
+  <div id="card"><h3></h3><p></p><p class="traits"></p></div>
+  <div class="ways">
+    <button type="button" class="board" id="buy"></button>
+    <button type="button" class="plain" id="ride">Lướt</button>
+    <button type="button" class="plain" id="leave">Về màn đầu</button>
+  </div>
+  <p id="news" class="sr" role="status"></p>
 </section>
 
 <section id="lab" aria-label="Nặn đáy biển" hidden>

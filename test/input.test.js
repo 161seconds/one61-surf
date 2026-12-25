@@ -54,3 +54,21 @@ test('a button that still has the focus takes only Space and Enter; a slider tak
   fire(win, 'keydown', { code: 'Space', target: on('button') }); assert.equal(input.read().jump, 0)
   fire(win, 'keydown', { code: 'ArrowLeft', target: on('input') }); assert.equal(input.read().steer, 0)
 })
+
+// Seen from the front, the wave stands on the right: the arrows follow the picture.
+test('with the camera in front, left and right change places and nothing else does', () => {
+  const { win, input } = setup(); input.mirror = true
+  for (const [code, want] of [['ArrowLeft', { steer: 1 }], ['KeyD', { steer: -1 }], ['ArrowUp', { pump: 1 }], ['ArrowDown', { stall: 1 }], ['Space', { jump: 1 }]]) {
+    fire(win, 'keydown', { code }); assert.deepEqual(input.read(), { ...NONE, ...want }, code); fire(win, 'keyup', { code }); assert.deepEqual(input.read(), NONE)
+  }
+})
+test('a key or a thumb held while the camera changes sides goes on doing what it did', () => {
+  const { win, pad, input } = setup(), touch = (type, x) => fire(pad, type, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: 300 })
+  fire(win, 'keydown', { code: 'ArrowLeft' }); input.mirror = true; assert.equal(input.read().steer, -1)
+  fire(win, 'keyup', { code: 'ArrowLeft' }); assert.equal(input.read().steer, 0); fire(win, 'keydown', { code: 'ArrowLeft' }); assert.equal(input.read().steer, 1); fire(win, 'keyup', { code: 'ArrowLeft' })
+  touch('pointerdown', 200); touch('pointermove', 140); assert.equal(input.read().steer, 1); input.mirror = false; assert.equal(input.read().steer, 1)
+  touch('pointerup', 140); touch('pointerdown', 200); touch('pointermove', 140); assert.equal(input.read().steer, -1)
+})
+test('letting go of one of two keys that do the same keeps the other one working', () => {
+  const { win, input } = setup(); fire(win, 'keydown', { code: 'ArrowLeft' }); fire(win, 'keydown', { code: 'KeyA' }); fire(win, 'keyup', { code: 'KeyA' }); assert.equal(input.read().steer, -1)
+})
