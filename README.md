@@ -26,7 +26,7 @@ Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabe
 <table>
   <tr>
     <td width="50%"><img src="https://one61-surf.vercel.app/docs/tube.jpg" alt="The surfer inside the tube, seen from behind, with daylight at its far end"></td>
-    <td width="50%"><img src="https://one61-surf.vercel.app/docs/front.jpg" alt="The surfer in a flowered shirt, seen from the front, rides out of the mouth of the tube"></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/front.jpg" alt="The surfer, in a conical hat, a checked scarf and a rubber duck, seen from the front at the mouth of the tube"></td>
   </tr>
   <tr>
     <td align="center">Wait for the tube</td>
@@ -44,13 +44,15 @@ Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabe
 
 ## Spend your shells
 
-<img src="https://one61-surf.vercel.app/docs/shop.jpg" width="100%" alt="The shop. Six boards lean on a bamboo rail with their prices in shells. On the beach the surfer, in a flowered shirt, holds a white board painted with blue lotus flowers.">
+<img src="https://one61-surf.vercel.app/docs/shop.jpg" width="100%" alt="The shop. Six boards lean on a bamboo rail with their prices in shells. On the beach the surfer, in a flowered shirt, a conical hat and a string of flowers, holds a white board painted with blue lotus flowers.">
 
-Turns, tubes and jumps earn shells, the coins of this beach: one for every 100 points. Points for distance earn none. Press <kbd>C</kbd> to open the shop, which sells five more boards and six sets of clothes. Click anything to try it on before you buy it, and drag the surfer to see the back.
+Turns, tubes and jumps earn shells, the coins of this beach: one for every 100 points. Points for distance earn none. Press <kbd>C</kbd> to open the shop. Click anything to try it on before you buy it, and drag the surfer to see the back.
 
-Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere. Clothes are only for looks.
+- **Five more boards.** Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere.
+- **Six sets of clothes**, from a sailor's shirt to an *áo bà ba*, the shirt of the Mekong delta.
+- **Five accessories:** a checked scarf, sunglasses, a conical hat, a string of flowers and a rubber duck. Wear as many at once as you like. The scarf and the flowers swing with every turn and fly up when you jump.
 
-Shells and purchases stay in your browser, next to your best score. Clearing the site's data removes them.
+Clothes and accessories are only for looks. Shells and purchases stay in your browser, next to your best score. Clearing the site's data removes them.
 
 ## Controls
 
@@ -122,7 +124,7 @@ The site is static, and every push to `main` goes live on Vercel.
 npm test
 ```
 
-The tests run in Node, without a browser. They cover the wave, riding, scoring, the shop and what it saves, the cameras, the rider's body, keys and touch, and sound.
+The tests run in Node, without a browser. They cover the wave, riding, scoring, the shop and what it saves, the cameras, the rider's body and what hangs on it, keys and touch, and sound.
 
 Two more pages need a browser while `npm start` is running:
 
@@ -140,6 +142,7 @@ Two more pages need a browser while `npm start` is running:
 | `render.js`, `water.js`, `sky.js`, `beach.js`, `post.js` | the order of drawing and each layer of the picture |
 | `ocean.js` | the ripples on the water |
 | `surfer.js`, `body.js`, `pose.js`, `board.js`, `paint.js` | the rider's body and clothes, the boards and the artwork on them |
+| `extras.js`, `dangle.js` | the accessories, and how the scarf and the flowers swing |
 | `gear.js`, `locker.js`, `shop.js`, `showroom.js` | what the shop sells, what the player owns, the shop's panel and its place on the beach |
 | `spray.js`, `wake.js` | spray and the trail behind the board |
 | `props.js`, `models.js` | palms, basket boats, umbrellas and people on the beach |
