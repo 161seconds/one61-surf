@@ -98,6 +98,11 @@ test('the outline drawn in the shop is the edge of the board itself', () => {
   }
 })
 
+test('soles under the feet lift them off the deck, and nothing else moves', () => {
+  const r = newRide(makeSwell()), bare = createPose(), shod = createPose(); for (let i = 0; i < 400; i++) { step(r, pilot(r), DT); if (i % 2) { bare.update(r, DT * 2); shod.update(r, DT * 2, 0.017) } }
+  for (const n of ['anL', 'anR', 'toL', 'toR']) { const by = at(shod.joints, J[n]).map((x, k) => x - at(bare.joints, J[n])[k]); assert.ok(Math.abs(by.reduce((s, x, k) => s + x * bare.board.up[k], 0) - 0.017) < 1e-6 && Math.abs(Math.hypot(...by) - 0.017) < 1e-6, n) }
+  for (const n of ['pelvis', 'chest', 'head', 'haL']) assert.ok(dist(at(shod.joints, J[n]), at(bare.joints, J[n])) < 1e-9, n)
+})
 for (const board of [BOARDS[0], BASKET]) test(`through a whole ride the limbs keep their length and both feet stay on the board: ${board.name}`, () => {
   const w = makeSwell(), r = newRide(w, { board }), pose = createPose()
   for (let i = 0; i < 80 / DT; i++) {

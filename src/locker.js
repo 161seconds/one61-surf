@@ -3,6 +3,7 @@ import { EXTRAS, SHELVES, find } from './gear.js'
 
 export const RATE = 100                                            // points from tricks that make one coin
 
+const spot = id => find('extra', id)?.on                           // where on the body an extra goes
 const record = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, names = v => Array.isArray(v) ? [...new Set(v.filter(id => typeof id === 'string'))] : []
 // A save may be damaged or come from a later version of the game: what cannot be right is dropped, what is only unknown stays.
 function mend(raw) {
@@ -26,14 +27,17 @@ export function createLocker(store) {
   const change = f => { now = { ...read(), ...f(now) }; try { store.set(JSON.stringify(now)) } catch {} }
   const has = (kind, id) => { const a = find(kind, id); return !!a && (a.price === 0 || now.owned.includes(id)) }
   const worn = kind => has(kind, now.wear[kind]) ? find(kind, now.wear[kind]) : SHELVES[kind][0]
-  // One board, one outfit and one place at a time; extras go on next to each other.
-  const put = (old, kind, id, on = true) => kind === 'extra' ? { extras: [...old.extras.filter(e => e !== id), ...on ? [id] : []] } : { wear: { ...old.wear, [kind]: id } }
+  // One board, one outfit and one place at a time; extras go on next to each other, one in each place on the body.
+  const put = (old, kind, id, on = true) => kind === 'extra' ? { extras: on ? [...old.extras.filter(e => e !== id && spot(e) !== spot(id)), id] : old.extras.filter(e => e !== id) } : { wear: { ...old.wear, [kind]: id } }
   read()
 
   return {
     has,
     get coins() { return now.coins },
-    get wearing() { return { board: worn('board'), outfit: worn('outfit'), scene: worn('scene'), extras: EXTRAS.filter(({ id }) => has('extra', id) && now.extras.includes(id)) } },
+    get wearing() {
+      const mine = now.extras.filter(id => has('extra', id))           // of two in one place the one that was put on last
+      return { board: worn('board'), outfit: worn('outfit'), scene: worn('scene'), extras: EXTRAS.filter(({ id, on }) => mine.findLast(e => spot(e) === on) === id) }
+    },
     get tasks() { return now.tasks },
     // Pays for a job that is done and notes what comes after it.
     settle(coins, tasks) { change(old => ({ coins: old.coins + coins, tasks })) },

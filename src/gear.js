@@ -45,15 +45,23 @@ export const OUTFITS = [
     look: cut('ba-ba', ['#6d4a7a', '#46284f', '#1c1b22', '#1c1b22'], 0.47, 0.905, 0.135, 1.485, [0.015, 0.014, 0.012, 0.034]) },
 ]
 
-// What goes on over the clothes. Each has a place of its own on the body, so all of them can be worn at once (extras.js).
+// What goes on over the clothes (extras.js). on: the place on the body it takes; one thing fits in each, and things in different places can be worn together.
+// sole: how many metres it lifts the feet.
 export const EXTRAS = [
-  { id: 'khan-ran', name: 'Khăn rằn', price: 60, say: 'Quấn cổ, lau mặt, lau ván, việc gì cũng xong.' },
-  { id: 'kinh-den', name: 'Kính đen', price: 90, say: 'Ngã thì ngã, ngầu vẫn phải ngầu.' },
-  { id: 'non-la', name: 'Nón lá', price: 150, say: 'Che nắng che mưa. Có quai lụa nên bay cao cũng không rơi.' },
-  { id: 'vong-hoa', name: 'Vòng hoa', price: 180, say: 'Hoa sứ trắng xâu với hoa giấy hồng, như khách vừa tới đảo.' },
-  { id: 'phao-vit', name: 'Phao vịt', price: 350, say: 'Biết bơi rồi vẫn đeo, cho có bạn.' },
+  { id: 'dep-to-ong', name: 'Dép tổ ong', price: 50, on: 'feet', sole: 0.0165, say: 'Đi chợ, đi học, nay đi lướt sóng. Chưa thấy đôi nào đứt quai.' },
+  { id: 'khan-ran', name: 'Khăn rằn', price: 60, on: 'neck', say: 'Quấn cổ, lau mặt, lau ván, việc gì cũng xong.' },
+  { id: 'kinh-den', name: 'Kính đen', price: 90, on: 'eyes', say: 'Ngã thì ngã, ngầu vẫn phải ngầu.' },
+  { id: 'kinh-lan', name: 'Kính lặn', price: 110, on: 'eyes', say: 'Có cả ống thở, để lúc ngã còn kịp ngắm cá.' },
+  { id: 'non-la', name: 'Nón lá', price: 150, on: 'head', say: 'Che nắng che mưa. Có quai lụa nên bay cao cũng không rơi.' },
+  { id: 'vong-hoa', name: 'Vòng hoa', price: 180, on: 'chest', say: 'Hoa sứ trắng xâu với hoa giấy hồng, như khách vừa tới đảo.' },
+  { id: 'mai-rua', name: 'Mai rùa', price: 200, on: 'back', say: 'Chậm mà chắc. Chỉ ngại lúc ngã ngửa.' },
+  { id: 'den-ong-sao', name: 'Đèn ông sao', price: 280, on: 'back', say: 'Đèn rằm tháng Tám đeo ra biển. Trời tối là tự sáng.' },
+  { id: 'phao-vit', name: 'Phao vịt', price: 350, on: 'waist', say: 'Biết bơi rồi vẫn đeo, cho có bạn.' },
+  { id: 'chan-cong', name: 'Chăn con công', price: 420, on: 'back', say: 'Chăn của bà, buộc lên vai là thành siêu nhân.' },
+  { id: 'dau-lan', name: 'Đầu lân', price: 650, on: 'head', say: 'Tùng cheng! Lân xuống biển thì múa trên đầu sóng.' },
 ]
 
+export const soleOf = extras => Math.max(0, ...extras.map(e => e.sole ?? 0))
 export const SHELVES = { board: BOARDS, outfit: OUTFITS, extra: EXTRAS, scene: SCENES }
 export const find = (kind, id) => SHELVES[kind]?.find(a => a.id === id)
 
