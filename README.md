@@ -1,82 +1,135 @@
+<div align="center">
+
+<a href="https://one61-surf.vercel.app"><img src="docs/cover.jpg" width="100%" alt="A surfer carves ahead of a breaking turquoise wave. Large white letters read Lướt Sóng."></a>
+
 # Lướt Sóng
 
-Game lướt sóng 3D chạy trong trình duyệt. Con sóng được tính từ công thức vật lý, và người chơi có thể nặn lại đáy biển để sóng đổi dáng ngay khi đang lướt. Viết bằng JavaScript và WebGL2 shader, không dùng thư viện nào.
+**A 3D surfing game where the seabed makes the wave.**<br>
+Reshape the seabed and the wave changes under your board.
 
-![Người lướt trong ống sóng](assets/trong-ong-song.jpg)
+[![Play in your browser](https://img.shields.io/badge/Play_in_your_browser-one61--surf.vercel.app-f7bb3a?style=for-the-badge&labelColor=063c48)](https://one61-surf.vercel.app)
 
-## Chạy
+![Plain JavaScript](https://img.shields.io/badge/JavaScript-no_framework-c4261d?style=flat-square&labelColor=063c48)
+![WebGL2](https://img.shields.io/badge/WebGL2-hand--written_shaders-0b8a7a?style=flat-square&labelColor=063c48)
+![No dependencies](https://img.shields.io/badge/dependencies-0-0b8a7a?style=flat-square&labelColor=063c48)
 
-Cần Node 20 trở lên. Không phải cài thêm gì.
+</div>
 
+*Lướt sóng* is Vietnamese for *surfing*. The text inside the game is in Vietnamese, and this page explains every control.
+
+## Change the seabed, change the wave
+
+<img src="docs/seabed.webp" width="100%" alt="The slope of the seabed goes from 6% to 26% and back. The wave turns from crumbling foam into a wide tube, then into foam again, while the surfer keeps riding.">
+
+Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabed. A gentle slope gives a soft wave that crumbles into foam. A steep one stops the water short and throws the crest forward into a tube you can ride through. You can also set the size and direction of the swell, and the time of day.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/tube.jpg" alt="The surfer inside the tube, seen from behind, with daylight at its far end"></td>
+    <td width="33%"><img src="docs/air.jpg" alt="The surfer in mid-air above the wave, with the sun low over the sea"></td>
+    <td width="33%"><img src="docs/palms.jpg" alt="The wave seen from the beach between palm trees, with fishing boats behind it"></td>
+  </tr>
+  <tr>
+    <td align="center">Wait for the tube</td>
+    <td align="center">Jump off the top and spin</td>
+    <td align="center">Or watch from the beach</td>
+  </tr>
+</table>
+
+## Controls
+
+| Keyboard | Touch | What it does |
+| --- | --- | --- |
+| <kbd>←</kbd> or <kbd>A</kbd> | drag left | climb the face of the wave |
+| <kbd>→</kbd> or <kbd>D</kbd> | drag right | drop down the face |
+| <kbd>↑</kbd> or <kbd>W</kbd> | drag up | gain speed, escape from the tube |
+| <kbd>↓</kbd> or <kbd>S</kbd> | drag down | slow down and let the tube catch up |
+| <kbd>Space</kbd> | tap, or tap with a second finger | jump |
+| <kbd>←</kbd> <kbd>→</kbd> in the air | drag sideways | spin; let go before you land |
+| <kbd>B</kbd> | *Nặn đáy biển* | open the seabed panel |
+| <kbd>M</kbd> | *Tắt tiếng* | turn the sound off or on |
+| <kbd>R</kbd>, <kbd>Esc</kbd> | *Lướt lại*, *Về màn đầu* | ride again, go back to the title |
+
+**Scoring.** Mix your moves: each different one raises the multiplier, up to ×5. Repeating a move leaves the multiplier alone and pays less every time. The tube is worth 250 points a second, counted when you come out or fall.
+
+## How the wave works
+
+```mermaid
+flowchart LR
+    You(["You"]) -->|"shape"| Seabed["Seabed"]
+    Seabed -->|"depth"| Wave["Wave<br/>speed, height, breaking, tube"]
+    Wave -->|"JavaScript"| Rider["Rider<br/>gravity, drag, edge grip"]
+    Wave -->|"GLSL"| Picture["Picture"]
+    You -->|"steer and jump"| Rider
+    Rider --> Picture
 ```
+
+The wave is not an animation. `src/wave.js`, fewer than 200 lines, works it out from the depth of the water $`h`$, which falls from 9 m offshore to 1.7 m over the reef.
+
+| | Rule | What it does to the wave |
+| --- | :---: | --- |
+| **Speed** | $`c = \sqrt{g h}`$ | Shallow water slows the wave. The end nearer the beach falls behind, so the crest bends towards the shore (Snell's law). |
+| **Height** | $`H \propto h^{-1/4}`$ | As it slows, the wave piles up and grows taller (Green's law). |
+| **Breaking point** | $`H / h = 0.78`$ | Too tall for the depth, the wave topples. |
+| **Shape** | $`\xi = \frac{\text{slope}}{\sqrt{H / L}}`$ | The Iribarren number compares the slope of the seabed with the steepness of the wave. Below 0.4 the wave crumbles, from 0.4 to 2 it throws a tube. |
+| **Face** | $`y = H \, \text{sech}^2(x)`$ | The profile of a solitary wave. |
+| **Tube** | $`y = y_0 - \frac{1}{2} g t^2`$ | Each drop on the lip is thrown forward and then falls freely. Together the drops draw the tube. |
+
+The ripples on top follow the JONSWAP spectrum of a windy sea, turned into a surface by an inverse Fourier transform on the graphics card (`src/ocean.js`). The rider feels gravity, drag and the grip of the board's edge on that same water (`src/ride.js`), so a new seabed also changes how the board handles.
+
+> [!IMPORTANT]
+> The wave formulas exist twice: in JavaScript for the rider and in GLSL (`src/shaders/wave.glsl.js`) for the picture. Change both together, or the board floats above the water.
+
+## Run it yourself
+
+You need Node 20 or newer. There is nothing to install and no build step.
+
+```bash
+git clone https://github.com/161seconds/one61-surf.git
+cd one61-surf
 npm start
 ```
 
-Mở http://localhost:5161. Trình duyệt phải có WebGL2; nếu thiếu, game sẽ báo ngay trên màn hình.
+Open http://localhost:5161. The browser must support WebGL2; if it does not, the game says so on the screen.
 
-## Điều khiển
+The site is static, and every push to `main` goes live on Vercel.
 
-| Phím | Điện thoại | Tác dụng |
-| --- | --- | --- |
-| ← hoặc A | kéo sang trái | leo lên triền sóng |
-| → hoặc D | kéo sang phải | lao xuống |
-| ↑ hoặc W | kéo lên | lấy đà, chạy thoát khỏi ống |
-| ↓ hoặc S | kéo xuống | hãm lại, chờ sóng cuộn qua đầu |
-| Space | chạm nhẹ, hoặc chạm bằng ngón thứ hai | bật nhảy |
-| ← → khi đang bay | kéo ngang | xoay ván; thả ra trước khi chạm nước |
-| B | nút Nặn đáy biển | mở mặt cắt đáy biển |
-| M | nút Tắt tiếng | tắt, bật tiếng |
-| R, Esc | nút trên màn hình | lướt lại, về màn đầu |
+> [!TIP]
+> On a laptop with two graphics cards, Chrome usually picks the integrated one. The game lowers its resolution to stay smooth there. For a sharper picture, open Windows Settings > System > Display > Graphics, add Google Chrome, choose High performance, and restart Chrome.
 
-Đổi chiêu liên tục thì hệ số nhân tăng, tối đa ×5. Lặp lại một chiêu thì hệ số đứng yên và điểm giảm dần. Ở trong ống được 250 điểm mỗi giây, nhưng chỉ tính khi thoát ra hoặc ngã.
+## Tests
 
-## Con sóng được tính thế nào
-
-Toàn bộ nằm trong `src/wave.js`, chưa tới 200 dòng.
-
-1. **Đáy biển.** Độ sâu `h` giảm từ 9 m ngoài khơi xuống 1,7 m trên rạn. Độ dốc của đoạn này là thứ người chơi nặn.
-2. **Tốc độ.** Ở vùng nước nông, sóng chạy với `c = √(g·h)`. Phía gần bờ chậm hơn nên đỉnh sóng bẻ cong dần theo bờ, đúng định luật Snell.
-3. **Chiều cao.** Nước nông dồn sóng cao lên theo định luật Green: `H` tỉ lệ với `h^(-1/4)`.
-4. **Điểm vỡ.** Sóng vỡ khi `H / h` đạt 0,78.
-5. **Kiểu vỡ.** Số Iribarren `ξ = độ dốc / √(H / L)` quyết định sóng đổ bọt thoai thoải (nhỏ hơn 0,4) hay cuộn thành ống (từ 0,4 đến 2).
-6. **Ống sóng.** Mặt cắt sóng là đường `sech²`. Mỗi giọt nước ở mép rời đỉnh sóng với một vận tốc ném rồi rơi tự do, nên mép sóng tự vẽ ra cái ống.
-7. **Bọt trắng.** Ống sập xuống thành một khối nước trắng thấp dần khi vào bờ.
-
-Gợn gió trên mặt nước là phổ JONSWAP, biến đổi Fourier ngược ngay trên card màn hình (`src/ocean.js`).
-
-Người lướt chịu trọng lực, ma sát và lực bám của cạnh ván trên chính mặt nước này (`src/ride.js`). Vì vậy đáy biển đổi thì cách lướt cũng đổi.
-
-Công thức sóng có hai bản: JavaScript cho người lướt, GLSL (`src/shaders/wave.glsl.js`) cho hình ảnh. Sửa một bản thì phải sửa bản kia, nếu không ván sẽ lơ lửng trên mặt nước. Trang `test/gpu.html` so hai bản với nhau trên khoảng một triệu điểm.
-
-## Kiểm thử
-
-```
+```bash
 npm test
 ```
 
-Các file trong `test/` chạy trên Node, không cần trình duyệt: sóng, cách lướt, tính điểm, camera, dáng người, phím bấm, âm thanh.
+The tests run in Node, without a browser. They cover the wave, riding, scoring, the cameras, the rider's body, keys and touch, and sound.
 
-Hai trang mở bằng trình duyệt khi `npm start` đang chạy:
+Two more pages need a browser while `npm start` is running:
 
-- http://localhost:5161/test/gpu.html so công thức sóng trên card màn hình với bản JavaScript.
-- http://localhost:5161/test/look.html dựng lại một khoảnh khắc bất kỳ để soi hình và đo thời gian vẽ. Cách dùng ghi ở đầu file.
+- http://localhost:5161/test/gpu.html compares the wave on the graphics card with the JavaScript version at about a million points.
+- http://localhost:5161/test/look.html rebuilds any moment of a ride, to inspect the picture and time the drawing. The first lines of the file explain how to use it.
 
-## Mã nguồn
+<details>
+<summary><b>What each file in <code>src/</code> does</b></summary>
+<br>
 
-| File trong `src/` | Việc |
+| Files | Job |
 | --- | --- |
-| `wave.js`, `ride.js`, `game.js` | sóng, người lướt, luật chơi; không đụng tới đồ họa |
-| `main.js` | vòng lặp chính, nối mọi thứ lại |
-| `render.js`, `water.js`, `sky.js`, `beach.js`, `post.js` | thứ tự vẽ và từng lớp hình |
-| `surfer.js`, `body.js`, `pose.js`, `board.js` | dáng người và ván |
-| `spray.js`, `wake.js` | nước bắn, vệt bọt sau ván |
-| `props.js`, `models.js` | dừa, thuyền thúng, dù, người trên bãi |
-| `camera.js`, `shots.js`, `pilot.js` | camera theo người chơi, các góc máy và tay lái tự động ở màn đầu |
-| `governor.js` | giữ khung hình đều bằng cách tăng giảm độ phân giải |
-| `lab.js`, `hud.js`, `input.js`, `audio.js` | bảng nặn đáy biển, chữ trên màn hình, phím và cảm ứng, âm thanh |
+| `wave.js`, `ride.js`, `game.js` | the wave, the rider and the rules; no graphics |
+| `main.js` | the main loop that connects everything |
+| `render.js`, `water.js`, `sky.js`, `beach.js`, `post.js` | the order of drawing and each layer of the picture |
+| `ocean.js` | the ripples on the water |
+| `surfer.js`, `body.js`, `pose.js`, `board.js` | the rider's body and the board |
+| `spray.js`, `wake.js` | spray and the trail behind the board |
+| `props.js`, `models.js` | palms, basket boats, umbrellas and people on the beach |
+| `camera.js`, `shots.js`, `pilot.js` | the camera behind the player; the cameras and the autopilot of the title screen |
+| `governor.js` | keeps the frame rate steady by changing the resolution |
+| `lab.js`, `hud.js`, `input.js`, `audio.js` | the seabed panel, the text on the screen, keys and touch, sound |
+| `gl.js`, `math.js`, `shaders/` | helpers for WebGL2 and vectors, GLSL shared by several layers |
 
-## Nếu máy có hai card màn hình
+</details>
 
-Chrome trên laptop thường dùng card tích hợp. Game vẫn chạy đều trên Intel UHD, nhưng card rời cho hình nét hơn: Windows Settings > System > Display > Graphics, chọn Google Chrome, đặt High performance rồi mở lại Chrome.
+## Credits
 
-Phông chữ Phudu và Signika dùng theo giấy phép OFL, bản đầy đủ nằm trong `assets/`.
+The Phudu and Signika typefaces are used under the SIL Open Font License. The full licenses are in `assets/`.
