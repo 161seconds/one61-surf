@@ -1,0 +1,5 @@
+# Only the game itself goes online.
+docs
+test
+README.md
+serve.mjs
