@@ -119,7 +119,7 @@ void main() {
   N = normalize(N - tx * slope.x - tz * slope.y);
 
   // Foam: how much of it is left at this spot, then which bubbles that leaves standing.
-  float landed = smoothstep(uLip.y * .75, uLip.y * 1.15, tau), beach = smoothstep(12., 0., -vRest.y);
+  float landed = smoothstep(uLip.y * .75, max(uLip.y * 1.15, .7), tau), beach = smoothstep(12., 0., -vRest.y);
   float trail = smoothstep(-.1, 1.1, vC.y) * exp(-vC.x / 5.) * (1. - smoothstep(-3.5, 0., q) * (1. - smoothstep(4., 9., q)));      // left behind the crest, not on it
   float churn = k * smoothstep(-10., -2., q) * (1. - smoothstep(vB.z * .85, vB.z * 1.35, q));
   float drop = uLip.x * uLip.y + 1.9;
