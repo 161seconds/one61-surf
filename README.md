@@ -44,16 +44,40 @@ Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabe
 
 ## Spend your shells
 
-<img src="https://one61-surf.vercel.app/docs/shop.jpg" width="100%" alt="The shop. Six boards lean on a bamboo rail with their prices in shells. On the beach the surfer, in a flowered shirt, a conical hat and a string of flowers, holds a white board painted with blue lotus flowers.">
+<img src="https://one61-surf.vercel.app/docs/store.jpg" width="100%" alt="The shop on the beach. Six boards and a round basket boat lean on a bamboo rail, each with its price. Beside them stands the surfer in a flowered set, a conical hat and a string of flowers, one hand on the basket boat.">
 
-Turns, tubes and jumps earn shells, the coins of this game: one for every 100 points. Points for distance earn none. Press <kbd>C</kbd> to open the shop. Click anything to try it before you buy it, and drag the surfer to see the back.
+Turns, tubes and jumps earn shells, the coins of this game: one for every 100 points. Points for distance earn none. More shells lie on the wave itself. Follow their curved lines and you learn when to climb and when to drop. Each ride also brings three small jobs with a reward, such as staying in the tube for 3 seconds. Some of them only work after you reshape the seabed.
 
-- **Five more boards.** Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere.
+Press <kbd>C</kbd> to open the shop. Click anything to try it before you buy it, and drag the surfer to see the back.
+
+- **Six more boards.** Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere. The most expensive one is not a board at all: it is a *thúng chai*, the round bamboo boat of Vietnamese fishermen.
 - **Six sets of clothes**, from a sailor's shirt to an *áo bà ba*, the shirt of the Mekong delta.
 - **Five accessories:** a checked scarf, sunglasses, a conical hat, a string of flowers and a rubber duck. Wear as many at once as you like. The scarf and the flowers swing with every turn and fly up when you jump.
 - **Three more places to surf**, shown below.
 
 Clothes and accessories are only for looks. Shells and purchases stay in your browser, next to your best score. Clearing the site's data removes them.
+
+## Show off your best trick
+
+<img src="https://one61-surf.vercel.app/docs/photo.jpg" width="100%" alt="The screen after a fall. The replay shows the surfer flying off the top of the wave. On the left are the score, the shells earned and the three jobs, on the right lies a printed photo of the trick with the words Xoay 360 độ, a full turn.">
+
+After a fall, the best trick of the ride plays again behind your score, in slow motion and from three cameras. The game has already printed a photo of its finest moment. Save the photo, or save the replay as a video.
+
+- **Race yourself.** A pale double repeats your best ride in this place, right beside you. The number next to your score tells how far ahead of it you are.
+- **Challenge a friend.** *Thách bạn bè* on the last screen gives you a link. Whoever opens it surfs the same wave against your double, and nothing is stored on a server: the wave, your score and the first 45 seconds of your ride travel inside the link.
+- **Surf with dolphins.** Keep the multiplier at ×5 and five of them leap along with you.
+- **Listen to the wave.** A *đàn tranh*, the Vietnamese zither, makes up its tune while you ride. The notes climb and drop with your board, echo inside the tube and hold one long note while you fly. Every place has its own traditional mode.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/dolphins.jpg" alt="Five dolphins leap out of a jade green sea below the flying surfer, with the misty islands of Hạ Long behind"></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/basket.jpg" alt="The surfer rides out of a tube standing in a round bamboo basket boat, in a purple shirt and a conical hat"></td>
+  </tr>
+  <tr>
+    <td align="center">Call the dolphins with a ×5</td>
+    <td align="center">Or surf in a basket boat</td>
+  </tr>
+</table>
 
 ## Surf somewhere else
 
@@ -91,7 +115,8 @@ Pick a place in the shop, and a wall of foam rolls over the screen. Behind it yo
 | <kbd>V</kbd> | *Nhìn từ trước*, *Nhìn từ sau* | during a ride, look from the front or from behind; from the front, left and right change places |
 | <kbd>B</kbd> | *Nặn đáy biển* | open the seabed panel |
 | <kbd>C</kbd> | *Cửa hàng* | open the shop |
-| <kbd>M</kbd> | *Tắt tiếng* | turn the sound off or on |
+| <kbd>N</kbd> | *Tắt nhạc* | turn the music off or on; the sea and the splashes stay |
+| <kbd>M</kbd> | *Tắt tiếng* | turn every sound off or on |
 | <kbd>R</kbd>, <kbd>Esc</kbd> | *Lướt lại*, *Về màn đầu* | ride again, go back to the title |
 
 **Scoring.** Mix your moves: each different one raises the multiplier, up to ×5. Repeating a move leaves the multiplier alone and pays less every time. The tube is worth 250 points a second, counted when you come out or fall. Ending a ride early with <kbd>R</kbd>, <kbd>C</kbd> or <kbd>Esc</kbd> still pays its shells, but only a fall can set a best score.
@@ -148,7 +173,7 @@ The site is static, and every push to `main` goes live on Vercel.
 npm test
 ```
 
-The tests run in Node, without a browser. They cover the wave, riding, scoring, the shop and what it saves, the four places, the cameras, the rider's body and what hangs on it, keys and touch, and sound.
+The tests run in Node, without a browser. They cover the wave, riding, scoring, shells and jobs, the shop and what it saves, the four places, the cameras, the replay, the double and the links, the rider's body and what hangs on it, the dolphins, keys and touch, sound and music.
 
 Two more pages need a browser while `npm start` is running:
 
@@ -168,12 +193,17 @@ Two more pages need a browser while `npm start` is running:
 | `surfer.js`, `body.js`, `pose.js`, `board.js`, `paint.js` | the rider's body and clothes, the boards and the artwork on them |
 | `extras.js`, `dangle.js` | the accessories, and how the scarf and the flowers swing |
 | `gear.js`, `locker.js`, `shop.js`, `showroom.js` | what the shop sells, what the player owns, the shop's panel and its place on the beach |
+| `shells.js`, `tasks.js` | the shells on the wave and the three jobs of a ride |
+| `reel.js`, `replay.js`, `encore.js`, `print.js` | the film of the best trick: what is remembered, how it is shown, the photo and the video |
+| `ghost.js`, `dare.js` | the double that repeats your best ride, and the links that carry it to a friend |
+| `dolphins.js` | when the dolphins come and how they leap |
 | `spray.js`, `wake.js` | spray and the trail behind the board |
 | `scenes.js`, `rocks.js`, `crossing.js` | what makes each place different, the islands and the volcano, and the wall of foam that hides the move to another place |
 | `props.js`, `models.js` | palms, boats, houses, umbrellas and people |
 | `camera.js`, `shots.js`, `pilot.js` | the cameras behind and in front of the player; the cameras and the autopilot of the title screen |
 | `governor.js` | keeps the frame rate steady by changing the resolution |
-| `lab.js`, `hud.js`, `input.js`, `audio.js` | the seabed panel, the text on the screen, keys and touch, sound |
+| `lab.js`, `hud.js`, `input.js` | the seabed panel, the text on the screen, keys and touch |
+| `music.js`, `audio.js` | the notes the zither makes up, and every sound of the game |
 | `gl.js`, `math.js`, `shaders/` | helpers for WebGL2 and vectors, GLSL shared by several layers |
 
 </details>
