@@ -179,17 +179,32 @@ void main() {
   color = shown(shade(base, N, shine, soft));
 }`
 const DECK = LIGHT + /* glsl */`
-in vec3 vOut; uniform sampler2D uNoise, uDeck; uniform vec2 uHalf;     // the painted sheet: deck above, underside below (paint.js), and how far it reaches along and across
+in vec3 vOut; uniform sampler2D uNoise, uDeck; uniform mat3 uTurn;
+uniform vec3 uHalf; uniform vec4 uSkin;                    // how far the painted sheet reaches along and across, which way a face must look to belong to the deck; and the skin (board.js)
+// Bronze: it has no colour of its own but that of the sky and the sea it reflects.
+vec3 bronze(vec3 base, vec3 N) {
+  vec3 V = normalize(uCam - vPos), R = reflect(-V, N), H = normalize(V + uSunDir), T = sunThrough(vPos) * riderShadow(vPos + N * .02), F = mix(base, vec3(1.), .5 * pow(1. - max(dot(N, V), 0.), 5.));
+  vec3 around = mix(uBounce * dot(skyAt(vec3(.1, .9, .1), 6.), vec3(.5)) + uGlow * .3, skyAt(normalize(vec3(R.x, max(R.y, .03), R.z)), 3.5), smoothstep(-.3, .2, R.y)); float h = max(dot(N, H), 0.);
+  return haze(F * (around + vWarm + uSunColor * T * step(0., dot(N, uSunDir)) * (5. * pow(h, 110.) + .3 * pow(h, 10.))), vPos - uCam, distance(vPos, uCam));
+}
 void main() {
   vec3 p = vBind, N = normalize(vNormal);
   float t = p.x / uHalf.x, lie = t > 0. ? .15 * pow(t, 2.6) : .06 * pow(-t, 2.4);
-  bool deck = vOut.y > -.3;                               // the paint of the deck wraps round the rail
-  vec2 at = vec2(.5 + .5 * t, .25 + .25 * p.z / uHalf.y); bool woven = uHalf.y > .5;
-  vec3 c = pow(textureGrad(uDeck, at + vec2(0., deck ? 0. : .5), dFdx(at), dFdy(at)).rgb, vec3(2.2));
-  float wax = deck && !woven ? smoothstep(.75, .2, abs(p.x + .1)) * smoothstep(.2, .1, abs(p.z)) : 0.; wax *= .4 + .6 * texture(uNoise, p.xz * 1.3).r;
+  bool deck = vOut.y > uHalf.z, disc = uHalf.y > .5;      // the paint of the deck wraps round the rail; the two sides of a round board lie next to each other on the sheet, others below each other
+  vec2 at = disc ? vec2(.25 + .25 * t, .5 + .5 * p.z / uHalf.y) : vec2(.5 + .5 * t, .25 + .25 * p.z / uHalf.y), dx = dFdx(at), dy = dFdy(at); if (!deck) at += disc ? vec2(.5, 0.) : vec2(0., .5);
+  vec3 c = pow(textureGrad(uDeck, at, dx, dy).rgb, vec3(2.2));
+  if (uSkin.w > 0.) {                                     // what is painted darker lies deeper
+    vec2 px = 1. / vec2(textureSize(uDeck, 0)), cell = px * uHalf.xy * (disc ? vec2(4., 2.) : vec2(2., 4.)); const vec3 LIT = vec3(.3, .6, .1);
+    #define HIGH(d) dot(textureGrad(uDeck, at + d, dx, dy).rgb, LIT)
+    vec2 slope = uSkin.w * vec2(HIGH(vec2(px.x, 0.)) - HIGH(vec2(-px.x, 0.)), HIGH(vec2(0., px.y)) - HIGH(vec2(0., -px.y))) / (2. * cell);
+    N = normalize(N - uTurn * vec3(slope.x, 0., slope.y));
+  }
+  float wax = deck ? uSkin.y * smoothstep(.75, .2, abs(p.x + .1)) * smoothstep(.2, .1, abs(p.z)) : 0.; wax *= .4 + .6 * texture(uNoise, p.xz * 1.3).r;
   c = mix(c, c * .93 + .05, wax);
-  if (p.y < lie - .05) c = vec3(.02, .035, .06);          // fins
-  color = vec4(shade(c, N, woven ? .3 : mix(1.3, .35, wax), .05), 1.);
+  if (uSkin.y > 0. && p.y < lie - .05) c = vec3(.02, .035, .06);      // fins
+  vec3 seen = shade(c, N, mix(uSkin.x, .35, wax), .05);
+  if (uSkin.z > 0.) seen = mix(seen, bronze(c * 1.5, N), .85 * smoothstep(-.02, .1, c.r - c.b));      // where it has turned green it shines no more
+  color = vec4(seen, 1.);
 }`
 // Every point of an accessory follows two places at once, by the share it was given (extras.js).
 const HANG = LAMP_GLSL + /* glsl */`
@@ -288,7 +303,7 @@ export function createSurfer(gl, { outfit: first = OUTFITS[0], extras: more = []
       if (next === board) return
       const d = boardMesh(next.shape); board = next; plank?.free()
       plank = mesh(gl, { pos: [0, 3, d.pos], nrm: [1, 3, d.nrm] }, d.index)
-      this.uniforms.uHalf = [next.shape.half, reachOf(next.shape)]; this.uniforms.uSkirt = manner(next.shape).skirt; paint.update(deckSheet(next)); paint.mipmap()
+      const { face, skin, skirt } = manner(next.shape); Object.assign(this.uniforms, { uHalf: [next.shape.half, reachOf(next.shape), face], uSkin: skin, uSkirt: skirt }); paint.update(deckSheet(next)); paint.mipmap()
     },
     // Takes the pose for this frame, dt seconds after the last one, and draws the shadow map.
     prepare(pose, origin, sunDir, gear = {}, dt = 1 / 60) {

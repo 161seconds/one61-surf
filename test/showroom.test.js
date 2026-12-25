@@ -26,8 +26,8 @@ const seen = ({ view }, p, { w, h }) => {
 for (const board of BOARDS) test(`${board.name} stands planted in the sand and the surfer beside it holds its rail`, () => {
   for (const seconds of [0.1, 2, 5]) {
     const { pose } = open({ board }, seconds), { half } = board.shape, ground = p => p[1] - landHeight(p[0], p[2])
-    // A basket stands on its rim, open side to the customer; a board is stuck deeper into the sand.
-    const { deep = 0 } = board.shape, tail = ground(on(pose, -half, deep, 0)), nose = ground(on(pose, half, deep, 0)); assert.ok(deep ? tail < -0.01 && tail > -0.12 : tail < -0.1 && tail > -0.4, `tail ${tail}`); assert.ok(nose > 1.35, `nose ${nose}`)
+    // What is round stands on its edge, face to the customer; a board is stuck deeper into the sand.
+    const { deep = 0, width } = board.shape, round = half === width, tail = ground(on(pose, -half, deep, 0)), nose = ground(on(pose, half, deep, 0)); assert.ok(round ? tail < -0.01 && tail > -0.12 : tail < -0.1 && tail > -0.4, `tail ${tail}`); assert.ok(nose > 1.35, `nose ${nose}`)
     for (const s of ['L', 'R']) { assert.ok(Math.abs(ground(at(pose, 'an' + s)) - 0.072) < 0.012, `ankle ${ground(at(pose, 'an' + s))}`); assert.ok(ground(at(pose, 'to' + s)) < 0.035 && ground(at(pose, 'to' + s)) > 0.005) }
     // Bones keep their length
     for (const [a, b] of [['shL', 'elL'], ['elL', 'wrL'], ['shR', 'elR'], ['elR', 'wrR'], ['hipL', 'knL'], ['knL', 'anL'], ['hipR', 'knR'], ['knR', 'anR'], ['neck', 'head'], ['chest', 'neck']])

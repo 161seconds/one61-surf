@@ -14,8 +14,8 @@ import { SCENES } from '../src/scenes.js'
 const DT = 1 / 120
 const at = (joints, i) => [joints[i * 3], joints[i * 3 + 1], joints[i * 3 + 2]]
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-const BASKET = find('board', 'thung-chai'), PLANKS = BOARDS.filter(b => b !== BASKET)
-const RIDDEN = [BOARDS[0], BASKET]
+const [BASKET, DRUM, RAFT, MAT, MELON, LOAF] = ['thung-chai', 'trong-dong', 'be-tre', 'chieu-hoa', 'dua-hau', 'banh-mi'].map(id => find('board', id)), PLANKS = BOARDS.filter(b => b.shape.fins.length)
+const RIDDEN = [BOARDS[0], BASKET, DRUM, RAFT]
 const LIMBS = [['shL', 'elL'], ['elL', 'wrL'], ['shR', 'elR'], ['elR', 'wrR'], ['hipL', 'knL'], ['knL', 'anL'], ['hipR', 'knR'], ['knR', 'anR']]
 
 function closed(index) {
@@ -90,6 +90,53 @@ test('the basket boat is a round, closed bowl of bamboo that would float', () =>
   let top = 0; for (let i = 0; i < m.pos.length; i += 3) { top = Math.max(top, m.pos[i + 1]); assert.ok(Math.hypot(m.pos[i], m.pos[i + 2]) <= half + 1e-6); assert.ok(m.pos[i + 1] > -0.03); assert.ok(Math.abs(Math.hypot(m.nrm[i], m.nrm[i + 1], m.nrm[i + 2]) - 1) < 1e-3) }
   assert.ok(Math.abs(top - deep) < 0.03, `rim at ${top}`); const floor = inside(m); assert.ok(floor.length > 6); for (const [r, y] of floor) if (r < 0.42) assert.ok(y > 0.025 && y < 0.055, `the floor is ${y} m high ${r} m from the middle`)
   for (let i = 1; i < floor.length && floor[i][0] < 0.73; i++) assert.ok(floor[i][1] >= floor[i - 1][1] - 1e-9, 'the sides rise all the way up to the hoop')
+})
+// The highest point of a mesh right above or below (x, z).
+const topAt = ({ pos, index }, x, z) => {
+  let top = -Infinity
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => at(pos, index[i + k])), d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-12) continue
+    const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d
+    if (u >= -1e-9 && v >= -1e-9 && u + v <= 1 + 1e-9) top = Math.max(top, u * a[1] + v * b[1] + (1 - u - v) * c[1])
+  }
+  return top
+}
+test('both feet stand on every board, neither in it nor above it', () => {
+  // The soles are 4.3 cm above the middle of the board (pose.js).
+  for (const { id, shape } of BOARDS) { const m = boardMesh(shape); for (const x of manner(shape).feet) { const high = Math.max(...[-0.09, -0.06, -0.03, 0, 0.03, 0.06, 0.09].map(z => topAt(m, x, z))); assert.ok(high > 0.03 && high < 0.052, `${id}: the deck is ${(high * 100).toFixed(1)} cm high at ${x}`) } }
+})
+test('water flies off the edge of the board, not out of its middle and not from beside it', () => {
+  for (const { id, shape } of BOARDS) for (const x of [-0.4, 0, 0.2]) { const gap = widthAt(shape, x) - manner(shape).rail(x); assert.ok(gap > -0.01 && gap < 0.12, `${id}: ${(gap * 100).toFixed(0)} cm inside the edge at ${x}`) }
+})
+for (const { name, shape } of [MELON, LOAF]) test(`${name} is a thick, closed body that floats high, without fins`, () => {
+  const m = boardMesh(shape), v = volume(m.pos, m.index) * 1000; assert.ok(closed(m.index), 'it leaks'); assert.ok(v > 50 && v < 130, `volume ${v.toFixed(1)} litres`); assert.equal(m.index.length, m.hull)
+  let low = 0; for (let i = 0; i < m.pos.length; i += 3) { low = Math.min(low, m.pos[i + 1]); assert.ok(Math.abs(m.pos[i]) <= shape.half + 1e-6 && Math.abs(m.pos[i + 2]) <= shape.width + 1e-6); assert.ok(Math.abs(Math.hypot(m.nrm[i], m.nrm[i + 1], m.nrm[i + 2]) - 1) < 1e-3) } assert.ok(low < -0.07, `only ${(-low * 100).toFixed(1)} cm deep`)
+})
+test('the melon is cut flat, the loaf is cut open along the middle', () => {
+  const m = boardMesh(MELON.shape), flat = [-0.2, -0.1, 0, 0.1, 0.2].map(z => topAt(m, 0, z)); assert.ok(Math.max(...flat) - Math.min(...flat) < 0.002)
+  const l = boardMesh(LOAF.shape); for (const x of [-0.8, -0.3, 0.1, 0.7]) assert.ok(topAt(l, x, 0) < Math.min(topAt(l, x, 0.07), topAt(l, x, -0.07)) - 0.008, `no cut at ${x}`)
+})
+test('the bronze drum is round, closed and hollow, with a flat face to stand on', () => {
+  const m = boardMesh(DRUM.shape), { half, width } = DRUM.shape; assert.equal(half, width); assert.ok(closed(m.index.slice(0, m.hull)), 'the bronze has a hole')
+  let low = 0, roof = -1; for (let i = 0; i < m.hull; i++) { const [x, y, z] = at(m.pos, m.index[i]), r = Math.hypot(x, z); assert.ok(r <= half + 1e-6); low = Math.min(low, y); if (r < 0.4) roof = roof < 0 ? y : Math.min(roof, y) }
+  assert.ok(low < -0.2, `only ${(-low * 100).toFixed(0)} cm high`); assert.ok(roof > -0.01, 'it is full'); for (const r of [0.15, 0.3, 0.45, 0.55]) for (let a = 0.1; a < 6.2; a += 0.7) assert.ok(Math.abs(topAt({ pos: m.pos, index: m.index.slice(0, m.hull) }, r * Math.cos(a), r * Math.sin(a)) - 0.04) < 0.004, `not flat ${r} m from the middle`)
+})
+// The parts of a mesh that hang together, each as its lowest and highest corner.
+const parts = (m, from, to) => {
+  const root = Array.from({ length: m.pos.length / 3 }, (_, i) => i), top = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i }, boxes = new Map()
+  for (let i = from; i < to; i += 3) { const a = top(m.index[i]); root[top(m.index[i + 1])] = a; root[top(m.index[i + 2])] = a }
+  for (let i = from; i < to; i++) { const k = top(m.index[i]), p = at(m.pos, m.index[i]), box = boxes.get(k) ?? [[9, 9, 9], [-9, -9, -9]]; boxes.set(k, [box[0].map((v, j) => Math.min(v, p[j])), box[1].map((v, j) => Math.max(v, p[j]))]) }
+  return [...boxes.values()].sort((a, b) => a[0][2] - b[0][2])
+}
+test('the raft is made of closed bamboo poles that lie side by side, turned up at the bow and tied to bars', () => {
+  const m = boardMesh(RAFT.shape), poles = parts(m, 0, m.hull), bars = parts(m, m.hull, m.index.length), v = volume(m.pos, m.index.slice(0, m.hull)) * 1000
+  assert.equal(poles.length, 7); assert.ok(closed(m.index), 'a pole leaks'); assert.ok(v > 60 && v < 130, `volume ${v.toFixed(1)} litres`); poles.slice(1).forEach(([low], i) => assert.ok(Math.abs(low[2] - poles[i][1][2]) < 0.003, `poles ${i} and ${i + 1}`))
+  assert.ok(poles[3][1][1] > 0.15 && poles[3][1][0] > poles[0][1][0] + 0.2, 'the bow is pointed and rises'); assert.equal(bars.length, 3); for (const [low, high] of bars) for (const x of manner(RAFT.shape).feet) assert.ok(low[0] > x + 0.07 || high[0] < x - 0.07, `a foot on the bar at ${low[0].toFixed(2)}`)
+})
+test('the mat is a thin sheet with its front rolled up and a fringe at the back', () => {
+  const m = boardMesh(MAT.shape), { half, width } = MAT.shape, sheet = { pos: m.pos, index: m.index.slice(0, m.hull) }; assert.ok(closed(sheet.index), 'it has a hole'); const v = volume(m.pos, sheet.index) * 1000; assert.ok(v > 5 && v < 20, `${v.toFixed(1)} litres of straw`)
+  let high = [0, 0]; for (const i of sheet.index) { const [x, y] = at(m.pos, i); if (y > high[1]) high = [x, y] } assert.ok(high[1] > 0.1 && high[1] < 0.2 && high[0] > half - 0.12, `highest at ${high.map(v => v.toFixed(2))}`)
+  const fringe = parts(m, m.hull, m.index.length); assert.ok(fringe.length > 15); for (const [low, up] of fringe) assert.ok(low[0] < -half + 0.02 && up[0] > -half + 0.03 && Math.abs(low[2]) <= width && up[2] - low[2] < 0.01)
 })
 test('the outline drawn in the shop is the edge of the board itself', () => {
   for (const { id, shape } of BOARDS) {

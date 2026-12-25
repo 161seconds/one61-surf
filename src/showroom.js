@@ -4,7 +4,7 @@
 // Where the places are sold the customer steps behind the pair, and all of them look out over the beach; there a drag turns the view.
 import { BIND, J, LENGTH } from './body.js'
 import { landHeight } from './beach.js'
-import { manner, widthAt } from './board.js'
+import { isRound, manner, widthAt } from './board.js'
 import { aside, lens } from './camera.js'
 import { reach } from './pose.js'
 import { SPACING, WORLD, crestX } from './wave.js'
@@ -69,7 +69,7 @@ export function createShowroom({ still = false } = {}) {
 
       // The camera looks at the middle of what is for sale and stands as far back as the free part of the window asks for.
       const wide = w > h, long = 2 * board.shape.half - manner(board.shape).sunk, [tall, broad, mid] = {
-        board: [mix(2.5, long, 0.7) / 2 + 0.06, board.shape.deep ? wide ? 0.94 : 1.1 : 0.46, [mix(SURFER, b.pos[0], 0.72), long / 2, b.pos[2]]],
+        board: [mix(2.5, long, 0.7) / 2 + 0.06, isRound(board.shape) ? wide ? 0.94 : 1.1 : 0.46, [mix(SURFER, b.pos[0], 0.72), long / 2, b.pos[2]]],
         outfit: [0.99, 0.46, [SURFER, 0.9, 0]],
         extra: [0.55, 0.4, [SURFER, 1.36, 0]],
       }[goods]
