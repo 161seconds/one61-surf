@@ -1,12 +1,12 @@
-// Morning sky baked once into a panorama: scattering in the air, then clouds marched on top. Re-baked when the hour changes.
+// The sky of a place, baked into a panorama: scattering in the air, then clouds marched on top. Re-baked when the hour or the place changes.
 import { FULLSCREEN, Program, fullscreen, target, texture } from './gl.js'
 
 const W = 4096, H = 768, STRIPS = 32
-const SUN_POWER = 22
+const SUN_POWER = 22, MOON = [0.095, 0.150, 0.265], NIGHT_AIR = [0.040, 0.072, 0.135]     // how much weaker the moon lights the land and the air: at night the eye takes white light for blue
 
 const AIR = /* glsl */`
-in vec2 vUv; out vec4 color; uniform vec3 uSunDir;
-const float R = 6360e3, TOP = 6430e3; const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6), BO = vec3(.65e-6, 1.88e-6, .085e-6); const float BM = 4.5e-6;
+in vec2 vUv; out vec4 color; uniform vec3 uSunDir, uPower; uniform float uMie;
+const float R = 6360e3, TOP = 6430e3; const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6), BO = vec3(.65e-6, 1.88e-6, .085e-6);
 float hit(vec3 o, vec3 d) { float b = dot(o, d); return -b + sqrt(max(0., b * b - dot(o, o) + TOP * TOP)); }
 vec3 depth(vec3 o, vec3 d) { vec3 s = vec3(0.); float ds = hit(o, d) / 8.;
   for (int i = 0; i < 8; i++) { float h = length(o + d * ds * (float(i) + .5)) - R; s += vec3(exp(-h / 8000.), exp(-h / 1200.), max(0., 1. - abs(h - 25e3) / 15e3)) * ds; } return s; }
@@ -18,22 +18,47 @@ void main() {
   for (int i = 0; i < 32; i++) {
     float t = len * pow((float(i) + 1.) / 32., 2.4), ds = t - last; vec3 p = o + d * (last + ds * .5); last = t;
     float h = length(p) - R; vec3 r = vec3(exp(-h / 8000.), exp(-h / 1200.), max(0., 1. - abs(h - 25e3) / 15e3)) * ds; od += r;
-    vec3 q = od + depth(p, uSunDir), T = exp(-(BR * q.x + BM * 1.1 * q.y + BO * q.z));
-    vec3 soft = exp(-(BR * (od.x + .35 * q.x) + BM * (od.y + .3 * q.y) + BO * od.z));   // light that has bounced more than once
-    sum += T * (BR * r.x * pr + BM * r.y * pm) + soft * (BR * r.x + BM * r.y) * .028;
+    vec3 q = od + depth(p, uSunDir), T = exp(-(BR * q.x + uMie * 1.1 * q.y + BO * q.z));
+    vec3 soft = exp(-(BR * (od.x + .35 * q.x) + uMie * (od.y + .3 * q.y) + BO * od.z));   // light that has bounced more than once
+    sum += T * (BR * r.x * pr + uMie * r.y * pm) + soft * (BR * r.x + uMie * r.y) * .028;
   }
-  color = vec4(sum * ${SUN_POWER}., 1.);
+  color = vec4(sum * uPower, 1.);
 }`
 
-const CLOUDS = /* glsl */`
-in vec2 vUv; out vec4 color; uniform sampler2D uAir, uNoise; uniform vec3 uSunDir, uSunColor;
+// What only the night has, in programs of its own, so that nobody waits for them on the way to a sunny beach.
+const MILKY_WAY = /* glsl */`{         // with its lanes of dust
+    const vec3 POLE = vec3(.130, .356, .925); float b = dot(d, POLE), n = 0., a = .5; vec3 q = d * 4.; for (int i = 0; i < 6; i++) { n += a * noise(q); q = q * 2.13 + 7.7; a *= .5; }
+    float lane = smoothstep(.40, .62, n + .1 * noise(d * 23.)) * exp(-pow((b + .015) / .075, 2.)), grain = .7 + .6 * noise(d * 170.) * noise(d * 90. + 5.);
+    sky += (vec3(.50, .64, 1.) * exp(-pow(b / .21, 2.)) * (.25 + n) + vec3(1., .80, .62) * exp(-pow(b / .075, 2.)) * n) * (1. - .85 * lane) * grain * smoothstep(0., .35, d.y) * .30;
+  }`
+const BOATS = /* glsl */`for (int i = 0; i < 9; i++) {      // squid boats with bright lamps, strung along the horizon
+    float at = -.30 - .17 * float(i) - .11 * hash12(ivec2(i, 3)), x = (az - at) / .0016, y = (el - .0030 - .0016 * hash12(ivec2(i, 7))) / .0013;
+    light += vec3(.80, 1., .86) * (14. * exp(-x * x - y * y) + .22 * exp(-(x * x + y * y) * .012)) * (.35 + hash12(ivec2(i, 11)));
+  }`
+const STARS = /* glsl */`
+// Stars: one in each cell of a grid laid over a cube round the eye. Most are too faint to see, as in the real sky.
+vec3 stars(vec3 d) {
+  vec3 a = abs(d); int k = a.x > a.y && a.x > a.z ? 0 : a.y > a.z ? 1 : 2; vec2 q = (k == 0 ? d.yz / a.x : k == 1 ? d.xz / a.y : d.xy / a.z) * 60., c = floor(q); if (d[k] < 0.) k += 3;
+  ivec2 id = ivec2(c) + 400 * (k + 1); vec2 place = hash22(id), kind = hash22(id + 9000), o = (q - c - .2 - .6 * place) / 60. / max(uPixel, .0009);
+  float shine = clamp(.05 * pow(1. - .9999 * kind.x, -.8) - .16, 0., 8.) * (1. - .3 * (1. - d.y) * (1. + sin(uTime * (2. + 5. * kind.y) + 40. * place.x)));
+  return shine * exp(-dot(o, o) * 1.2) * mix(vec3(1., .78, .58), vec3(.62, .78, 1.), kind.y) * smoothstep(.0, .22, d.y);
+}
+// The moon stands larger than it is, as it does in memory, with its dark seas.
+vec4 moon(vec3 d) {
+  vec3 side = normalize(cross(uSunDir, vec3(0., 1., 0.))); vec2 p = vec2(dot(d, side), dot(d, cross(side, uSunDir))) / .026; float r = length(p), rim = uPixel / .026; if (r > 1. + rim || dot(d, uSunDir) < 0.) return vec4(0.);
+  vec2 q = p / (1. + .35 * sqrt(max(0., 1. - r * r))) * 2.6 + 40.; float seas = smoothstep(.47, .66, fbm(q, 256, 5) + .10 * (p.y - p.x)), craters = fbm(q * 5., 256, 3);
+  return vec4(vec3(1., .97, .90) * mix(1.15, .42, seas) * mix(.80, 1.10, craters) * (.72 + .28 * sqrt(max(0., 1. - r * r))), smoothstep(1. + rim, 1. - rim, r));
+}`
+
+const CLOUDS = night => /* glsl */`
+in vec2 vUv; out vec4 color; uniform sampler2D uAir, uNoise; uniform vec3 uSunDir, uSunColor; uniform float uCover; uniform vec2 uDrift;
 float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 rg = textureLod(uNoise, (i.xy + vec2(37., 239.) * i.z + f.xy + .5) / 256., 0.).rg; return mix(rg.x, rg.y, f.z); }
 float density(vec3 p, int detail) {
   float h = (p.y - 800.) / 1500.;
   if (h < 0. || h > 1.) return 0.;
-  float cover = noise(vec3(p.xz / 5200., 3.)) * .6 + noise(vec3(p.xz / 1900., 7.)) * .4;
+  vec2 at = p.xz + uDrift; float cover = noise(vec3(at / 5200., 3.)) * .6 + noise(vec3(at / 1900., 7.)) * .4;
   cover -= .22 * smoothstep(.86, .985, dot(normalize(p), uSunDir));   // leave the sun a gap
-  float d = smoothstep(.5, .78, cover) * smoothstep(0., .12, h) * (1. - smoothstep(.25, 1., h));
+  float d = smoothstep(.5, .78, cover + uCover) * smoothstep(0., .12, h) * (1. - smoothstep(.25, 1., h));
   if (d <= 0.) return 0.;
   float n = 0., a = .5; vec3 q = p / 520.;
   for (int i = 0; i < detail; i++) { n += a * noise(q); q = q * 2.17 + 5.3; a *= .5; }
@@ -47,6 +72,7 @@ void main() {
   vec2 c = d.xz / (d.y + .16); float streak = 0., a = .5; vec2 q = c * vec2(.9, 2.6) + 3.;
   for (int i = 0; i < 6; i++) { streak += a * noise(vec3(q, 1.)); q = mat2(1.7, 1.1, -1.1, 1.7) * q; a *= .5; }
   vec3 sky = air + uSunColor * smoothstep(.52, .95, streak) * smoothstep(.04, .3, d.y) * (.022 + .05 * pow(max(mu, 0.), 6.));
+  ${night ? MILKY_WAY : ''}
   // Trade-wind cumulus.
   float t0 = 800. / max(d.y, .012), t1 = 2300. / max(d.y, .012), far = 34000.;
   vec3 light = vec3(0.); float T = 1.;
@@ -65,16 +91,19 @@ void main() {
       t += ds;
     }
   }
+  ${night ? BOATS : ''}
   color = vec4(sky * T + light, T);
 }`
 
-const DRAW = /* glsl */`
-in vec2 vUv; out vec4 color; uniform mat4 uInvViewProj; uniform vec3 uCam;
+const DRAW = night => /* glsl */`
+in vec2 vUv; out vec4 color; uniform mat4 uInvViewProj; uniform vec3 uCam; uniform float uTime, uPixel;
+${night ? STARS : ''}
 void main() {
   vec4 p = uInvViewProj * vec4(vUv * 2. - 1., 1., 1.); vec3 d = normalize(p.xyz / p.w - uCam);
   vec4 s = textureLod(uSky, skyUv(vec3(d.x, max(d.y, .0005), d.z)), 0.); vec3 c = s.rgb;
-  float mu = dot(d, uSunDir), disc = smoothstep(.99991, .99997, mu);
-  c += uSunColor * s.a * (disc * 40. + .5 * pow(max(mu, 0.), 2600.) + .035 * pow(max(mu, 0.), 220.));
+  float mu = max(dot(d, uSunDir), 0.);
+  ${night ? 'vec4 m = moon(d); c = mix(c + stars(d) * s.a, uSunColor * m.rgb * .75, m.a * s.a) + uSunColor * s.a * (.10 * pow(mu, 1400.) + .022 * pow(mu, 90.));'
+    : 'c += uSunColor * s.a * (smoothstep(.99991, .99997, mu) * 40. + .5 * pow(mu, 2600.) + .035 * pow(mu, 220.));'}
   color = vec4(c, 1.);
 }`
 
@@ -93,30 +122,42 @@ export function sunAt(hour) {
   const dir = [Math.cos(az) * Math.cos(el), Math.sin(el), -Math.sin(az) * Math.cos(el)]
   const air = 1 / (Math.sin(el) + 0.15 * (el * 180 / Math.PI + 3.885) ** -1.253)
   const color = [0.052, 0.121, 0.266].map(d => SUN_POWER * Math.exp(-(d * 0.85 + 0.012) * air))
-  return { dir, color }
+  return { dir, color, power: [SUN_POWER, SUN_POWER, SUN_POWER], night: 0 }
+}
+// The moon follows the same way in the evening, a great deal weaker.
+export function moonAt(hour) {
+  const { dir, color } = sunAt(5.75 + (hour - 18.6) * 0.85)
+  return { dir, color: color.map((c, i) => c * MOON[i]), power: NIGHT_AIR.map(c => c * SUN_POWER), night: 1 }
 }
 
 export function createSky(gl, noiseGlsl, skyGlsl, noise) {
-  const air = new Program(gl, 'air', FULLSCREEN, AIR), clouds = new Program(gl, 'clouds', FULLSCREEN, noiseGlsl + CLOUDS), draw = new Program(gl, 'sky', FULLSCREEN, skyGlsl + DRAW)
+  const air = new Program(gl, 'air', FULLSCREEN, AIR), sewn = []
+  const sew = night => sewn[night] ??= { clouds: new Program(gl, night ? 'night clouds' : 'clouds', FULLSCREEN, noiseGlsl + CLOUDS(night)), draw: new Program(gl, night ? 'night sky' : 'sky', FULLSCREEN, (night ? noiseGlsl : '') + skyGlsl + DRAW(night)) }
   const airTex = texture(gl, 512, 128, 'rgba16f', { wrap: 'repeatX' }), airFb = target(gl, [airTex])
   const pano = texture(gl, W, H, 'rgba16f', { wrap: 'repeatX', mips: true }), fb = target(gl, [pano])
-  let strip = STRIPS, sun = null
+  let strip = STRIPS, paint = null, now = null
   return {
-    programs: [air, clouds, draw], uniforms: { uSky: pano },
+    uniforms: { uSky: pano },
+    // The programs for a day (0) or a night (1), as soon as somebody needs them.
+    sew,
+    get programs() { return [air, ...sewn.flatMap(Object.values)] },
+    // Those that cannot be used yet without stopping the picture.
+    get pending() { return this.programs.filter(p => !p.ready) },
     get progress() { return strip / STRIPS },
-    setHour(hour) { sun = sunAt(hour); strip = 0; return sun },
-    // Draws a few strips per call so the page never freezes.
+    // light: where the sun or the moon stands, its colour, how bright it is above the air, and whether it is night.
+    set({ dir, color, power, night }, air) { now = sew(night); paint = { uSunDir: dir, uSunColor: color, uPower: power, uNoise: noise, uAir: airTex, ...air }; strip = 0 },
+    // Draws a few strips per call so the page never freezes. True as long as there is something left to do.
     bake(strips = 1) {
       if (strip >= STRIPS) return false
+      if (this.pending.length) return true
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND)
-      const u = { uSunDir: sun.dir, uSunColor: sun.color, uNoise: noise, uAir: airTex }
-      if (strip === 0) { airFb.bind(); air.use(u); fullscreen(gl) }
-      fb.bind(); clouds.use(u); gl.enable(gl.SCISSOR_TEST)
+      if (strip === 0) { airFb.bind(); air.use(paint); fullscreen(gl) }
+      fb.bind(); now.clouds.use(paint); gl.enable(gl.SCISSOR_TEST)
       for (; strips-- && strip < STRIPS; strip++) { gl.scissor(strip * W / STRIPS, 0, W / STRIPS, H); fullscreen(gl) }
       gl.disable(gl.SCISSOR_TEST)
       if (strip === STRIPS) pano.mipmap()
       return true
     },
-    draw(frame) { draw.use(frame); fullscreen(gl) },
+    draw(frame) { if (!now.draw.ready) return; now.draw.use(frame); fullscreen(gl) },
   }
 }

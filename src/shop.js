@@ -1,16 +1,18 @@
 // The shop: trying on, buying and wearing, and the panel that offers it all. The surfer who shows it stands in showroom.js.
 import { EXTRAS, SHELVES, SHORTS, find, traits } from './gear.js'
-import { portrait } from './paint.js'
+import { wording } from './lab.js'
+import { portrait, postcard } from './paint.js'
+import { makeSwell } from './wave.js'
 
-const AISLES = { board: 'Ván', outfit: 'Quần áo', extra: 'Phụ kiện' }, LONGEST = Math.max(...SHELVES.board.map(b => b.shape.half))
+const AISLES = { board: 'Ván', outfit: 'Quần áo', extra: 'Phụ kiện', scene: 'Phong cảnh' }, LONGEST = Math.max(...SHELVES.board.map(b => b.shape.half))
 const PX = 200                                                      // pixels to a metre in the pictures on the shelves
-// Width and height of the picture of an article, in metres; extras are all shown equally large.
-const sizeOf = (kind, { look }) => kind === 'board' ? [0.62, 2 * LONGEST] : kind === 'extra' ? [1.2, 1.2] : look.leg < SHORTS ? [1.16, 1.5] : [0.8, 0.96]
+// Width and height of the picture of an article, in metres; extras are all shown equally large, and so are the postcards of the places.
+const sizeOf = (kind, { look }) => kind === 'board' ? [0.62, 2 * LONGEST] : kind === 'extra' ? [1.2, 1.2] : kind === 'scene' ? [1.5, 2.25] : look.leg < SHORTS ? [1.16, 1.5] : [0.8, 0.96]
 const number = new Intl.NumberFormat('vi-VN')
 
 // What the surfer has on: what the player owns and wears, and over it what is only being tried.
 export function createFitting(locker) {
-  let tried = {}, more = new Set(), last = null                      // the board and the outfit being tried, the extras, the extra picked last
+  let tried = {}, more = new Set(), last = null                      // the board, the outfit and the place being tried, the extras, the extra picked last
   const off = kind => { const { [kind]: _, ...rest } = tried; tried = rest }
   const pickExtra = extra => {
     const { extras } = locker.wearing, asked = last === extra; last = extra
@@ -39,6 +41,8 @@ export function offer(kind, { id, price }, locker) {
   return { text: enough ? `Mua ${number.format(price)} xu` : `Còn thiếu ${number.format(price - locker.coins)} xu`, enough }
 }
 const inUse = (kind, article, { extras, ...one }) => kind === 'extra' ? extras.includes(article) : one[kind] === article
+// The waves of a place in a few words: how high they come in, and what the seabed panel says last about them.
+export const waves = ({ sea }) => `Sóng ${number.format(sea.swell)} m, ${wording(makeSwell(sea)).split(', ').at(-1)}`
 export const tag = (kind, article, locker) => inUse(kind, article, locker.wearing) ? 'Đang dùng' : locker.has(kind, article.id) ? 'Đã có' : number.format(article.price)
 
 const make = (name, props = {}, ...children) => { const el = Object.assign(document.createElement(name), props); el.append(...children); return el }
@@ -60,7 +64,7 @@ export function createShop(locker, { photo, bought }) {
       const input = make('input', { type: many ? 'checkbox' : 'radio', name: kind, value: article.id, className: 'sr' }), [wide, tall] = sizeOf(kind, article), canvas = make('canvas', { width: wide * PX, height: tall * PX }), price = make('span', { className: 'tag' })
       canvas.setAttribute('aria-hidden', 'true'); canvas.style.setProperty('--tall', tall); input.addEventListener('change', () => { fitting.pick(kind, article.id); refresh() })
       const label = make('label', {}, input, canvas, make('span', { className: 'sr', textContent: `${article.name}, ` }), price)
-      rack.append(label); items.push({ kind, article, input, label, price, rack }); todo.push({ kind, paint: () => kind === 'board' ? portrait(article, canvas, LONGEST) : photo(article, canvas, tall) })
+      rack.append(label); items.push({ kind, article, input, label, price, rack }); todo.push({ kind, paint: () => kind === 'board' ? portrait(article, canvas, LONGEST) : kind === 'scene' ? postcard(article, canvas) : photo(article, canvas, tall) })
     }
     $('racks').append(rack)
   }
@@ -79,7 +83,7 @@ export function createShop(locker, { photo, bought }) {
       if (i.price.textContent !== text + (priced ? ' xu' : '')) i.price.replaceChildren(...priced ? [shell(), text, make('span', { className: 'sr', textContent: ' xu' })] : [text])
     }
     name.textContent = (article ?? NOTHING_YET).name; say.textContent = (article ?? NOTHING_YET).say
-    how.textContent = aisle === 'board' ? traits(article) : aisle === 'extra' && article ? on.extras.includes(article) ? 'Bấm lần nữa để tháo ra.' : 'Bấm để đeo vào.' : ''
+    how.textContent = aisle === 'board' ? traits(article) : aisle === 'scene' ? waves(article) : aisle === 'extra' && article ? on.extras.includes(article) ? 'Bấm lần nữa để tháo ra.' : 'Bấm để đeo vào.' : ''
     $('news').textContent = news
     // One board-shaped button: it sells what is not owned yet, then it takes the customer back to the sea.
     buy.hidden = !deal; ride.className = deal ? 'plain' : 'board'; if (deal) { buy.textContent = deal.text; buy.disabled = !deal.enough }

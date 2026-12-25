@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame } from '../src/game.js'
+import { createLocker } from '../src/locker.js'
+import { SCENES } from '../src/scenes.js'
 
 const DT = 1 / 60, IDLE = { steer: 0, pump: 0, stall: 0, jump: 0 }, STALL = { ...IDLE, stall: 1 }
 const memory = (start = null) => ({ value: start, get() { return this.value }, set(v) { this.value = v } })
@@ -60,8 +62,25 @@ test('impossible seas are held inside the range that can be ridden', () => {
   assert.ok(g.sea.slope <= 0.26 && g.sea.swell >= 3.2 && g.sea.angle === 56 && !('nonsense' in g.sea))
 })
 
+// Another place, another sea.
+const [HOME, BLACK] = SCENES
+const near = (a, b) => Object.keys(b).every(k => Math.abs(a[k] - b[k]) < 1e-9)
+test('a new place brings its own sea at once, and a fresh ride on it', () => {
+  const g = createGame({ store: memory() }); assert.equal(g.place, HOME); g.start(); run(g, 3); const x = g.ride.waveX
+  g.move(BLACK); assert.equal(g.place, BLACK); assert.ok(near(g.sea, BLACK.sea) && near(g.goal, BLACK.sea)); assert.equal(g.ride.w, g.w); assert.equal(g.ride.waveX, x, 'the coast jumped'); assert.equal(g.ride.t, 0); run(g, 5); assert.equal(g.ride.state, 'ride')
+})
+test('every place keeps the seabed the way the player left it', () => {
+  const g = createGame({ store: memory() }); g.reshape({ slope: 0.2, swell: 3.6 }); run(g, 4); g.move(BLACK); g.reshape({ angle: 60 }); run(g, 4)
+  g.move(HOME); assert.ok(Math.abs(g.sea.slope - 0.2) < 1e-9 && Math.abs(g.sea.swell - 3.6) < 1e-9, JSON.stringify(g.sea)); g.move(BLACK); assert.equal(g.sea.angle, 60); assert.equal(g.sea.swell, BLACK.sea.swell)
+})
+test('the game opens at the place the player lives in', () => {
+  const locker = createLocker(memory(JSON.stringify({ coins: 0, owned: ['cat-den'], wear: { scene: 'cat-den' } }))), g = createGame({ store: memory(), locker }); assert.equal(g.place, BLACK); assert.ok(near(g.sea, BLACK.sea)); assert.equal(g.ride.w, g.w)
+})
+test('moving in the middle of a ride pays what it earned', () => {
+  const locker = createLocker(memory()), g = createGame({ store: memory(), locker }); g.start(); run(g, 1); g.ride.tricks = 500; assert.equal(g.move(BLACK), 5); assert.equal(locker.coins, 5)
+})
+
 // Coins: a hundred points from tricks are worth one, however the ride ends.
-import { createLocker } from '../src/locker.js'
 const withLocker = (coins = 0) => { const locker = createLocker(memory(JSON.stringify({ coins }))); return { locker, g: createGame({ store: memory(), locker }) } }
 const fallOff = g => { for (let i = 0; i < 60 / DT && g.mode === 'ride'; i++) g.update(STALL, DT) }
 

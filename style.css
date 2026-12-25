@@ -32,6 +32,7 @@ kbd { font: inherit; display: inline-block; min-width: 1.5em; padding: 0 .4em; t
 /* Deep water behind the words: white letters would vanish on white foam. */
 :is(#title, #result)::before { content: ''; position: absolute; z-index: -1; inset: -70px -110px -60px calc(-1 * var(--edge)); background: radial-gradient(closest-side, rgb(5 47 58 / .72), rgb(5 47 58 / .5) 45%, transparent) }
 #title::before { inset: 40% -60px -70px calc(-1 * var(--edge)); opacity: .8 }
+#result::before { inset: -110px -180px; background: radial-gradient(closest-side, rgb(5 47 58 / .78), rgb(5 47 58 / .64) 55%, transparent) }      /* a ride can end on pale sand, where gold letters vanish too */
 #title { position: fixed; left: var(--edge); bottom: clamp(20px, 4.4vh, 48px); max-width: min(92vw, 720px); text-shadow: var(--shade); transition: opacity .35s, visibility .35s }
 #title h1 svg { display: block; width: min(86vw, 640px, 84vh); overflow: visible; margin-left: -4px }
 @media (orientation: landscape) { #title h1 svg { width: min(50vw, 640px, 84vh) } }      /* the right half belongs to the rider */
@@ -77,13 +78,15 @@ body:not([data-mode=shop]) #shop { display: none }
 .rack { --m: 13vh; display: flex; margin: 0 -10px; row-gap: 12px } .rack[data-kind=board] { align-items: flex-end } .rack[data-kind=outfit] { --m: 11.5vh; flex-wrap: wrap } .rack[data-kind=extra] { --m: calc(16vh - 29px); flex-wrap: wrap }
 .rack[data-kind=outfit] label { flex: 1 0 22% }                                  /* four sets of shorts, then three of long trousers */
 .rack[data-kind=extra] label { flex: 0 0 33.3% }
+.rack[data-kind=scene] { --m: min(9vh, (min(52vw, 720px) - var(--edge) - 132px) / 6) }                                  /* four postcards side by side */
 .rack label { position: relative; flex: none; padding: 10px 10px 0; text-align: center; cursor: pointer }
 .rack label::before { content: ''; position: absolute; left: 0; right: 0; height: 3px; top: calc(8px + var(--m) * .13); background: var(--sand) }
+.rack[data-kind=scene] label::before { top: calc(10px + var(--m) * .1) }
 .rack:is([data-kind=board], [data-kind=extra]) label::before { height: 9px; top: auto; bottom: calc(36px + var(--m)); background: linear-gradient(#efdcae, #b08c50 70%, #7f6231) } .rack[data-kind=extra] label::before { bottom: 35px }
-.rack canvas { position: relative; display: block; height: calc(var(--m) * var(--tall)); margin: 0 auto 8px; transition: transform .18s; transform-origin: 50% 100% } .rack[data-kind=outfit] canvas { transform-origin: 50% 9% } .rack[data-kind=extra] canvas { margin-bottom: 16px }
+.rack canvas { position: relative; display: block; height: calc(var(--m) * var(--tall)); margin: 0 auto 8px; transition: transform .18s; transform-origin: 50% 100% } .rack[data-kind=outfit] canvas { transform-origin: 50% 9% } .rack[data-kind=scene] canvas { transform-origin: 50% 4% } .rack[data-kind=extra] canvas { margin-bottom: 16px }
 .rack label:hover canvas, .rack input:checked ~ canvas { transform: scale(1.07) }
 .tag { display: inline-block; padding: 0 4px; font-size: 16px; white-space: nowrap } .tag .shell { color: var(--gold) }
-#card { max-width: 30em } #card h3 { font-size: clamp(22px, 2.4vw, 33px); font-weight: 800; line-height: 1.2 } .traits { color: var(--sand) }
+#card { max-width: 30em } #card p { text-wrap: pretty } #card h3 { font-size: clamp(22px, 2.4vw, 33px); font-weight: 800; line-height: 1.2 } .traits { color: var(--sand) }
 #shop .ways { margin-top: auto } #buy { width: clamp(230px, 20vw, 282px); font-size: clamp(20px, 1.7vw, 23px); background: linear-gradient(90deg, var(--red) 11%, #14262c 11% 11.8%, #f1e2bd 11.8% 88%, #14262c 88% 88.8%, var(--red) 88.8%) }
 
 /* The lab is a cut through the sea: above the line the scene shows through, below it lies the water, then the sand. */
@@ -100,13 +103,13 @@ body[data-lab] #title, body[data-lab] #result { bottom: calc(var(--panel) + 12px
 @media (max-height: 760px) { body[data-lab] #result :is(.best, .story) { display: none } body[data-lab] .points { font-size: 44px } body[data-lab] #result h2 { font-size: 24px } }
 /* Small windows: the shelves become one row to slide through and take whatever height the words leave them. */
 @media (max-height: 640px), (max-width: 900px), (orientation: portrait) {
-  #shop { width: 60vw; padding: 10px 56px 12px var(--edge); display: grid; grid-template: auto minmax(96px, 1fr) auto auto / 1fr auto; gap: 4px 12px } #shop > * { grid-column: 1 / -1; min-width: 0 } #shop header { display: contents } #shop h2 { position: absolute; clip-path: inset(50%) }
-  #shop #aisles, #shop .purse { grid-area: 1 / 1; align-self: center } #shop .purse { grid-column: 2; font-size: 20px } #aisles { gap: clamp(8px, 3vw, 20px); font-size: clamp(16px, 4.7vw, 18px) }
+  #shop { width: 60vw; padding: 10px 56px 12px var(--edge); background: linear-gradient(90deg, rgb(5 47 58 / .95) 86%, transparent); display: grid; grid-template: auto minmax(96px, 1fr) auto auto / 1fr auto; gap: 4px 12px } #shop > * { grid-column: 1 / -1; min-width: 0 } #shop header { display: contents } #shop h2 { position: absolute; clip-path: inset(50%) }
+  #shop .purse { grid-area: 3 / 2; align-self: start; font-size: 20px } #aisles { gap: clamp(8px, 2.4vw, 20px); font-size: clamp(16px, 4.7vmin, 18px) }      /* the purse goes next to the name of the article */
   #racks { container-type: size } .rack { --m: calc((100cqh - 52px) / 2.72); overflow-x: auto; scrollbar-width: none; padding: 0 34px 7px 0; mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent) }
-  .rack[data-kind=outfit] { --m: calc((100cqh - 52px) / 1.5); flex-wrap: nowrap } .rack[data-kind=extra] { --m: calc((100cqh - 60px) / 1.2); flex-wrap: nowrap } .rack:is([data-kind=outfit], [data-kind=extra]) label { flex: none }
-  #card { height: 5.7em; font-size: 15px; line-height: 1.3 } #card h3 { font-size: 21px } #shop .ways { gap: 2px 8px; font-size: 15px } #shop .board { height: 46px; width: 170px; font-size: 21px } #shop #buy { font-size: 17px }
+  .rack[data-kind=outfit] { --m: calc((100cqh - 52px) / 1.5); flex-wrap: nowrap } .rack[data-kind=extra] { --m: calc((100cqh - 60px) / 1.2); flex-wrap: nowrap } .rack[data-kind=scene] { --m: calc((100cqh - 60px) / 2.25) } .rack:is([data-kind=outfit], [data-kind=extra]) label { flex: none }
+  #card { grid-row: 3; height: 5.7em; font-size: 15px; line-height: 1.3 } #card h3 { font-size: 21px } #shop .ways { gap: 2px 8px; font-size: 15px } #shop .board { height: 46px; width: 170px; font-size: 21px } #shop #buy { font-size: 17px }
 }
 @media (orientation: portrait) { #shop { inset: auto 0 0; width: auto; height: clamp(300px, 26vh + 200px, 56vh); padding: 24px var(--edge) 12px; background: linear-gradient(0deg, rgb(5 47 58 / .95) 90%, transparent) } }
 @media (max-height: 340px), (orientation: portrait) and (max-height: 600px) { #card { height: 3.1em } #card p:has(+ .traits:not(:empty)) { display: none } }      /* no room for the story, the figures stay */
-@media (max-width: 340px) { #shop .board { width: 150px } #shop .plain { padding: 10px 1px } #card { height: 4.5em } }
+@media (max-width: 340px) { #shop .purse { font-size: 17px } #shop .board { width: 150px } #shop .plain { padding: 10px 1px } #card { height: 4.5em } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } #toast.on { animation-timing-function: steps(1) } .board:hover { transform: none } }

@@ -2,8 +2,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createLocker } from '../src/locker.js'
-import { createFitting, offer, tag } from '../src/shop.js'
+import { createFitting, offer, tag, waves } from '../src/shop.js'
 import { find } from '../src/gear.js'
+import { SCENES } from '../src/scenes.js'
 
 const withCoins = coins => { let saved = JSON.stringify({ coins }); const locker = createLocker({ get: () => saved, set: v => { saved = v } }); return { locker, fitting: createFitting(locker), saved: () => JSON.parse(saved) } }
 
@@ -23,7 +24,7 @@ test('picking what is already owned puts it on for good, whatever was being trie
   const { locker, fitting } = withCoins(200); fitting.pick('board', 'la-chuoi'); fitting.buy('board'); fitting.pick('board', 'rong-ly'); fitting.pick('board', 'mat-thuyen')
   assert.equal(fitting.on.board.id, 'mat-thuyen'); fitting.leave(); assert.equal(locker.wearing.board.id, 'mat-thuyen')
 })
-test('nonsense picks are ignored', () => { const { fitting } = withCoins(0); fitting.pick('board', 'nothing'); fitting.pick('hats', 'non-la'); fitting.pick('extra', 'nothing'); assert.deepEqual(Object.keys(fitting.on), ['board', 'outfit', 'extras']); assert.equal(fitting.on.board.id, 'mat-thuyen'); assert.deepEqual(fitting.on.extras, []); for (const kind of ['board', 'extra', 'hats']) assert.equal(fitting.buy(kind), false) })
+test('nonsense picks are ignored', () => { const { fitting } = withCoins(0); fitting.pick('board', 'nothing'); fitting.pick('hats', 'non-la'); fitting.pick('extra', 'nothing'); assert.deepEqual(Object.keys(fitting.on), ['board', 'outfit', 'scene', 'extras']); assert.equal(fitting.on.board.id, 'mat-thuyen'); assert.deepEqual(fitting.on.extras, []); for (const kind of ['board', 'extra', 'hats']) assert.equal(fitting.buy(kind), false) })
 
 test('the button names the price, or how much is missing, and goes once it is paid for', () => {
   const { locker, fitting } = withCoins(200)
@@ -34,6 +35,15 @@ test('the tag says what is worn, what is owned and what the rest cost', () => {
   const { locker, fitting } = withCoins(200), say = id => tag('board', find('board', id), locker)
   assert.deepEqual(['mat-thuyen', 'la-chuoi', 'rong-ly'].map(say), ['Đang dùng', '200', '800']); fitting.pick('board', 'la-chuoi'); assert.equal(say('la-chuoi'), '200', 'only tried on')
   fitting.buy('board'); assert.deepEqual(['mat-thuyen', 'la-chuoi', 'rong-ly'].map(say), ['Đã có', 'Đang dùng', '800'])
+})
+
+test('a place can be looked at for nothing, together with new clothes, and the way out leads back home', () => {
+  const { locker, fitting } = withCoins(100); fitting.pick('outfit', 'ba-ba'); fitting.pick('scene', 'ha-long'); assert.equal(fitting.on.scene.id, 'ha-long'); assert.equal(fitting.on.outfit.id, 'ba-ba'); assert.equal(fitting.card('scene').id, 'ha-long')
+  assert.deepEqual(offer('scene', find('scene', 'ha-long'), locker), { text: 'Còn thiếu 1.100 xu', enough: false }); assert.equal(fitting.buy('scene'), false); fitting.leave(); assert.equal(fitting.on.scene.id, 'bai-dua'); assert.equal(locker.coins, 100)
+})
+
+test('the card of a place says what its waves are like', () => {
+  assert.deepEqual(SCENES.map(waves), ['Sóng 4,3 m, cuộn thành ống.', 'Sóng 5 m, ống rộng và gắt.', 'Sóng 4 m, cuộn thành ống.', 'Sóng 3,6 m, ống còn hẹp.'])
 })
 
 // Extras go on and come off one by one, and as many as wanted at a time.

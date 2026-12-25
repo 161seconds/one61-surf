@@ -34,7 +34,7 @@ export class Program {
     })
     gl.linkProgram(p)
   }
-  get ready() { return !this.gl.parallel || this.gl.getProgramParameter(this.p, 0x91B1) !== false }   // COMPLETION_STATUS_KHR
+  get ready() { return this.done ||= !this.gl.parallel || this.gl.getProgramParameter(this.p, 0x91B1) !== false }   // COMPLETION_STATUS_KHR
   link() {
     const { gl, p } = this
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
@@ -76,7 +76,7 @@ export function texture(gl, w, h, format, { data = null, layers = 0, filter = 'l
   const levels = mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1
   if (layers) gl.texStorage3D(target, levels, internal, w, h, layers)
   else gl.texStorage2D(target, levels, internal, w, h)
-  if (data) gl.texSubImage2D(target, 0, 0, 0, w, h, fmt, type, data)
+  if (data) gl.texSubImage2D(target, 0, 0, 0, w, h, fmt, data instanceof Float32Array ? gl.FLOAT : type, data)      // the card packs floats into half floats by itself
   const mag = filter === 'linear' ? gl.LINEAR : gl.NEAREST
   gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, mag)
   gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : mag)

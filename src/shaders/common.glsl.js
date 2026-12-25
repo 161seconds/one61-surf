@@ -43,16 +43,27 @@ float riderShadow(vec3 p) {
   return (texture(uShadow, vec3(s.xy + e.xy, s.z)) + texture(uShadow, vec3(s.xy - e.xy, s.z)) + texture(uShadow, vec3(s.xy + e.yx * vec2(-1., 1.) * vec2(1., 2.6), s.z)) + texture(uShadow, vec3(s.xy - e.yx * vec2(-1., 1.) * vec2(1., 2.6), s.z))) * .25;
 }
 `
+// Warm light of the lanterns nearest to the camera, on a surface at p that faces N.
+export const LAMPS = 8
+export const LAMP_GLSL = /* glsl */`
+uniform vec3 uLamp, uLamps[${LAMPS}];
+vec3 lampLight(vec3 p, vec3 N) {
+  float sum = 0.; if (uLamp.x > 0.) for (int i = 0; i < ${LAMPS}; i++) { vec3 d = uLamps[i] - p; float r2 = dot(d, d); sum += (.25 + .75 * max(0., dot(N, d) * inversesqrt(r2))) / (r2 + .8); }
+  return sum * uLamp;
+}
+`
 export const SKY_GLSL = /* glsl */`
 uniform sampler2D uSky;
-uniform vec3 uSunDir, uSunColor;
+uniform vec3 uSunDir, uSunColor, uMist, uGlow; uniform vec2 uHaze;   // uGlow: what plankton shines with where the water is stirred, nothing by day
 const float PI = 3.14159265;
 // The sky panorama keeps most of its rows near the horizon.
 vec2 skyUv(vec3 d) { return vec2(atan(d.z, d.x) / (2. * PI) + .5, sqrt(asin(clamp(d.y, 0., 1.)) / (PI * .5))); }
 vec3 skyAt(vec3 d, float lod) { return textureLod(uSky, skyUv(d), lod).rgb; }
-// Haze: far things fade into the sky colour right behind them.
+// Haze: far things fade into the sky colour right behind them, sooner where mist lies on the water (thickness, how fast it thins out upwards, height of the eye).
 vec3 haze(vec3 color, vec3 toPoint, float dist) {
-  vec3 d = toPoint / dist; float a = 1. - exp(-dist / 5200. - dist * dist / 4e7);
+  vec3 d = toPoint / dist; float mist = 0.;
+  if (uMist.x > 0.) { float k = toPoint.y * uMist.y; mist = uMist.x * dist * exp(-uMist.y * uMist.z) * (abs(k) < .01 ? 1. - .5 * k : (1. - exp(-k)) / k); }
+  float a = 1. - exp(-dist / uHaze.x - dist * dist / uHaze.y - mist);
   return mix(color, skyAt(normalize(vec3(d.x, max(d.y, 0.) + .012, d.z)), 3.), a);
 }
 `

@@ -22,7 +22,8 @@ export function sliceOf(r, reach) {
   return line
 }
 
-export function createLab(game, { onHour, hour }) {
+// hourOf(place): the time of day the player left it at.
+export function createLab(game, { onHour, hourOf }) {
   const $ = id => document.getElementById(id), root = $('lab'), canvas = $('slice'), kind = $('kind'), toggle = $('lab-toggle'), box = root.querySelector('.dials'), c = canvas.getContext('2d')
   const dials = { slope: $('slope-dial'), swell: $('swell-dial'), angle: $('angle-dial'), hour: $('hour-dial') }
   const show = {
@@ -34,10 +35,15 @@ export function createLab(game, { onHour, hour }) {
   const label = name => { const v = Number(dials[name].value), text = show[name](v); dials[name].parentElement.querySelector('output').textContent = text; dials[name].setAttribute('aria-valuetext', text) }
   const fill = () => { for (const n of ['slope', 'swell', 'angle']) { dials[n].value = game.goal[n]; label(n) } }
   for (const n of ['slope', 'swell', 'angle']) dials[n].addEventListener('input', () => { game.reshape({ [n]: Number(dials[n].value) }); label(n) })
-  dials.hour.value = hour; label('hour'); fill()
+  // Another place: its own sand, its own hours, the seabed as it was left there.
+  function move() {
+    const { place } = game, [from, to] = place.hours; Object.assign(dials.hour, { min: from, max: to, value: hourOf(place) }); label('hour'); fill(); box.style.color = place.panel[2]
+  }
+  move()
   dials.hour.addEventListener('input', () => label('hour')); dials.hour.addEventListener('change', () => onHour(Number(dials.hour.value)))
 
   const lab = {
+    move,
     get open() { return !root.hidden },
     toggle(open = root.hidden) { root.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); document.body.toggleAttribute('data-lab', open); if (open) fill() },
     draw() {
@@ -54,8 +60,8 @@ export function createLab(game, { onHour, hour }) {
       const trace = pts => { c.beginPath(); pts.forEach(([s, y], i) => i ? c.lineTo(X(s), Y(y)) : c.moveTo(X(s), Y(y))) }
       trace(water); c.lineTo(X(-6), H); c.lineTo(0, H); c.closePath(); c.fillStyle = 'rgb(4 62 74 / .74)'; c.fill()
       trace(water); c.strokeStyle = '#f3f8f1'; c.lineWidth = 2.5; c.stroke()
-      trace(sand); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.fillStyle = '#e4cfa4'; c.fill()
-      trace(sand); c.strokeStyle = '#a98f5c'; c.lineWidth = 2; c.stroke()
+      trace(sand); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.fillStyle = game.place.panel[0]; c.fill()
+      trace(sand); c.strokeStyle = game.place.panel[1]; c.lineWidth = 2; c.stroke()
       // Where the wave breaks: height against depth.
       const b = X(game.w.breakS); c.setLineDash([5, 6]); c.strokeStyle = 'rgb(243 248 241 / .6)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(b, Y(game.w.breakHeight)); c.lineTo(b, Y(-game.w.breakDepth)); c.stroke(); c.setLineDash([])
       c.fillStyle = '#c4261d'; c.beginPath(); c.arc(X(-r.z), Y(r.y + 0.6), 5.5, 0, 7); c.fill(); c.strokeStyle = '#f3f8f1'; c.lineWidth = 2; c.stroke()

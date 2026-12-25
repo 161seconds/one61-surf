@@ -94,6 +94,14 @@ test('the surface never tears: neighbouring water stays together', () => {
   }
 })
 
+test('at the edge of the beach the front of a wave neither folds over nor squeezes its foam into a line', () => {
+  for (const [swell, angle, slope] of [[4.3, 56, 0.14], [5, 54, 0.23], [4, 58, 0.17], [3.6, 60, 0.09], [2, 40, 0.06], [6, 65, 0.3]]) {
+    const w = makeSwell({ swell, angle, slope }), out = {}; let least = 9
+    for (let x = 460; x < 540; x += 0.5) for (let s = 5, last = null; s > 0; s -= 0.1) { surface(w, x, -s, 500, out); if (last !== null) least = Math.min(least, (out.z - last) / 0.1); last = out.z }
+    assert.ok(least > 0.4, `a metre of water becomes ${least.toFixed(2)} m at ${swell} m, ${angle} degrees, ${slope}`)
+  }
+})
+
 test('reef bumps shift where the wave breaks along the beach', () => {
   const w = makeSwell({ ...sea, reefBumps: 1 }), spots = []
   for (let x = 0; x < 1024; x += 16) spots.push(w.breakLine(x))

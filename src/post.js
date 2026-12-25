@@ -12,7 +12,7 @@ in vec2 vUv; out vec4 color; uniform sampler2D uSrc; uniform vec2 uTexel;
 vec3 at(vec2 o) { return textureLod(uSrc, vUv + o * uTexel, 0.).rgb; }
 void main() { color = vec4((at(vec2(-1., 0.)) + at(vec2(1., 0.)) + at(vec2(0., -1.)) + at(vec2(0., 1.))) / 6. + (at(vec2(-.6, -.6)) + at(vec2(.6, -.6)) + at(vec2(-.6, .6)) + at(vec2(.6, .6))) / 12., 1.); }`
 const FINAL = /* glsl */`
-in vec2 vUv; out vec4 color; uniform sampler2D uHdr, uBloom, uNoise; uniform float uExposure, uTime, uWet, uAspect, uWhite; uniform vec2 uTexel;
+in vec2 vUv; out vec4 color; uniform sampler2D uHdr, uBloom, uNoise; uniform float uExposure, uTime, uWet, uAspect, uWhite; uniform vec2 uTexel; uniform vec3 uFroth;
 // Hill's fit of the ACES film curve.
 const mat3 IN = mat3(.59719, .076, .0284, .35458, .90834, .13383, .04823, .01566, .83777), OUT = mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602);
 vec3 film(vec3 c) { c = IN * c; c = (c * (c + .0245786) - .000090537) / (c * (.983729 * c + .432951) + .238081); return clamp(OUT * c, 0., 1.); }
@@ -41,7 +41,7 @@ void main() {
   c = mix(c, b, .11);
   if (uWhite > 0.) {   // a wall of foam over the lens
     vec2 p = vec2(vUv.x * uAspect, vUv.y); float n = textureLod(uNoise, p * .021 + uTime * vec2(.05, .11), 0.).r * .65 + textureLod(uNoise, p * .06 - uTime * vec2(.09, .16), 0.).g * .35;
-    c = mix(c, vec3(3., 3.4, 3.4) * (.6 + .8 * n), smoothstep(1. - uWhite, 1.35 - uWhite, n * .75 + .35 * uWhite));
+    c = mix(c, uFroth * (.6 + .8 * n), smoothstep(1. - uWhite, 1.35 - uWhite, n * .75 + .35 * uWhite));
   }
   vec2 v = (vUv - .5) * vec2(1.1, 1.); c *= 1. - dot(v, v) * .5;
   c = film(c * uExposure * 1.7);

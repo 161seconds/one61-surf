@@ -58,7 +58,7 @@ void main() {
   vec2 rest = vec2(uWaveX + A.x + aGrid.x, -s);
   Wave w, w1, w2; const float E = .03;
   float gap = max(abs(aGrid.z), ds), rise, r1; vec3 p = place(rest, gap, w, rise), px = place(rest + vec2(E, 0.), gap, w1, r1), pz = place(rest + vec2(0., E), gap, w2, r1);
-  vTx = (px - p) / E; vTz = (pz - p) / E; vNormal = cross(vTz, vTx);
+  vTx = (px - p) / E; vTz = (pz - p) / E; vNormal = mix(vec3(0., 1., 0.), cross(vTz, vTx), smoothstep(0., 2., s));      // the last ripple is narrower than the mesh, so its light would jump
 
   // Wind chop, quieter on the clean face and near the beach. Vertices only carry waves they are dense enough to show.
   float face = w.crest == 0. ? exp(-w.q * w.q / 60.) : 0.;
@@ -72,16 +72,16 @@ void main() {
   float psi = rest.x - uWaveX - A.x;
   float since = (psi < 0. ? -psi : SPACING - mod(psi, SPACING)) / uSpeed;     // seconds since a crest passed here
   float own = lutRow(1, s - reefBump(rest.x)).w;                               // was it broken when it did?
-  float cell = 1. - smoothstep(.6, .8, abs(psi - w.crest * SPACING) / (SPACING * .5));   // keeps one wave's foam out of the next
+  float off = abs(psi - w.crest * SPACING) / (SPACING * .5), cell = 1. - smoothstep(.6, .8, off);   // keeps one wave's foam out of the next
   p = bay(p); vPos = p; vRest = rest; vSun = sunThrough(p);
-  vA = vec4(w.q, mix(-2., w.tau, cell), w.k * cell, w.age); vB = vec4(w.H, w.steep * cell, w.reach, w.wb);
+  vA = vec4(w.q, mix(w.tau, -2., smoothstep(.45, .6, off)), w.k * cell, w.age); vB = vec4(w.H, w.steep * cell, w.reach, w.wb);
   vC = vec4(since, own, calm, rise);
   gl_Position = uViewProj * vec4(p, 1.);
 }`
 
 // Sunlight reaching a point has often come through the wave first; the water keeps the red and lets green and blue pass.
 export const GLOW_GLSL = /* glsl */`
-const vec3 ABSORB = vec3(.36, .062, .067), SCATTER = vec3(.0085, .0235, .0235);
+uniform vec3 uAbsorb, uScatter;
 float acosh1(float x) { return log(x + sqrt(max(x * x - 1., 0.))); }
 vec3 sunThrough(vec3 p) {
   float s = -p.z; vec4 A = lutRow(0, s);
@@ -94,7 +94,7 @@ vec3 sunThrough(vec3 p) {
   float yc = p.y + max(q, 0.) / back * uSunDir.y, H = B.x;    // height of the ray as it crosses the crest line
   float reachIn = acosh1(inversesqrt(clamp(yc / H, .02, 1.)));
   float way = min((B.y + B.z) * reachIn / back, max(H - p.y, 0.) / max(uSunDir.y, .05)) * clamp(.5 + .5 * q / (.2 + (q < 0. ? B.z : B.y) * reachIn), 0., 1.);
-  vec3 T = mix(exp(-(ABSORB + SCATTER) * way), vec3(1.), smoothstep(.94, 1.1, yc / H));
+  vec3 T = mix(exp(-(uAbsorb + uScatter) * way), vec3(1.), smoothstep(.94, 1.1, yc / H));
   return mix(T, vec3(1.), .8 * smoothstep(uLip.z, uLip.z + .7, B.w));      // broken water is low and full of air
 }
 `
@@ -102,7 +102,7 @@ vec3 sunThrough(vec3 p) {
 const FRAGMENT = NOISE_GLSL + WAVE_GLSL + OCEAN_GLSL + SKY_GLSL + SHADOW_GLSL + GLOW_GLSL + /* glsl */`
 centroid in vec3 vPos, vNormal, vTx, vTz, vSun; centroid in vec2 vRest; centroid in vec4 vA, vB, vC;
 out vec4 color;
-uniform sampler2D uScene, uSceneDepth, uFoam, uWake, uNoise; uniform vec3 uCam; uniform vec2 uTexel, uClip; uniform vec4 uWakeBox, uFlow; uniform float uTime, uPixel; uniform vec2 uRider; uniform vec3 uBoard, uAlong;
+uniform sampler2D uScene, uSceneDepth, uFoam, uWake, uNoise; uniform vec3 uCam; uniform vec2 uTexel, uClip; uniform vec4 uWakeBox, uFlow; uniform float uTime, uPixel; uniform vec2 uRider; uniform vec3 uBoard, uAlong, uThick; uniform mat4 uViewProj; uniform float uMirror;
 float linear(float d) { return 2. * uClip.x * uClip.y / (uClip.y + uClip.x - (d * 2. - 1.) * (uClip.y - uClip.x)); }
 void main() {
   // The solid world was drawn first, into its own picture, so the water can look through it.
@@ -165,15 +165,15 @@ void main() {
   float level = 1. - smoothstep(.06, .34, V.y);                    // looking along the water, a ray leaves through the back of the wave; looking down, it hits the bottom
   float path = min(max(d1, 0.) * ray, mix(1e3, body * 1.2 + .1, level * smoothstep(.1, .5, vPos.y)));
   if (age > .0) path = mix(path, min(path, (outside ? .6 + 1.4 * thrown : .05 + 4. * pow(1. - min(thrown, 1.), 2.)) / max(abs(dot(V, normalize(vNormal))), .3)), sheet);
-  vec3 ext = ABSORB + SCATTER, clear = exp(-ext * path);
+  vec3 ext = uAbsorb + uScatter, clear = exp(-ext * path);
   vec3 behind = textureLod(uScene, uv + bend, 0.).rgb;
   // A thick wave blurs what stands behind it into a glow.
   float thick = smoothstep(.2, 1.3, path) * smoothstep(.2, .9, vPos.y) * inWave * step(q, 12.) * level;
-  if (thick > .004) behind = mix(behind, skyAt(normalize(vec3(-V.x, .22, -V.z)), 5.5) * vec3(.42, .78, .64), thick);
+  if (thick > .004) behind = mix(behind, skyAt(normalize(vec3(-V.x, .22, -V.z)), 5.5) * uThick, thick);
 
   float off = distance(vRest, uRider), shadow = off < 3.4 ? mix(riderShadow(vPos), 1., smoothstep(.4, 3.4, off)) : 1.; vec3 through = vSun, T = through * mix(.45, 1., shadow), up = skyAt(vec3(.2, .8, .2), 6.);
   float mu = dot(-V, uSunDir), phase = .32 + 1.5 * pow(max(mu, 0.), 5.) + .25 * mu * mu;
-  vec3 lit = SCATTER / ext * (up * mix(1.45, .85, face) + uSunColor * through * mix(.86, 1., shadow) * phase * (.125 + .12 * smoothstep(.1, 1., vPos.y / H)));
+  vec3 lit = uScatter / ext * (up * mix(1.45, .85, face) + uSunColor * through * mix(.86, 1., shadow) * phase * (.125 + .12 * smoothstep(.1, 1., vPos.y / H)));
   // Inside the tube the roof hides most of the sky.
   float inside = outside ? 0. : landed * (1. - k) * smoothstep(-.5, 1., q) * (1. - smoothstep(drop - .8, drop + .4, q));
   inside = max(inside, smoothstep(.1, .5, tipness) * smoothstep(.1, -.1, normalize(vNormal).y));
@@ -195,6 +195,10 @@ void main() {
   float F = .02 + .98 * pow(1. - nv, 5.) / (1. + 3.5 * rough);
   vec3 R = reflect(-V, N);
   vec3 mirror = skyAt(normalize(vec3(R.x, abs(R.y) + rough * .12, R.z)), 1. + rough * 9.);
+  if (uMirror > 0. && here > 20.) {        // islands stand upside down in the water: look where the ray leaves the picture, and take what is there if it lies behind this spot
+    vec4 at = uViewProj * vec4(vPos + normalize(vec3(R.x, abs(R.y) + rough * .12, R.z)) * 500., 1.); vec2 to = at.xy / at.w * .5 + .5, edge = smoothstep(vec2(0.), vec2(.06), to) * smoothstep(vec2(1.), vec2(.94), to); edge.x *= smoothstep(20., 60., here);
+    if (at.w > 0. && edge.x * edge.y > 0.) { float d = textureLod(uSceneDepth, to, 0.).r; if (d < 1. && linear(d) > here) mirror = mix(mirror, textureLod(uScene, to, 0.).rgb, edge.x * edge.y * uMirror); }
+  }
   mirror = mix(lit * .8, mirror, smoothstep(-.35, .08, R.y));
   mirror *= mix(1., .3, inside);
   vec3 h = normalize(V + uSunDir); float nh = max(dot(N, h), 0.), a2 = rough * rough * rough * rough + 2e-5, dd = nh * nh * (a2 - 1.) + 1.;
@@ -212,6 +216,11 @@ void main() {
   float wrap = max(0., dot(nf, uSunDir) * .7 + .3);
   vec3 foam = (up * (.75 + .5 * nf.y) + uSunColor * T * (wrap * .3 + .05 + .12 * pow(max(mu, 0.), 3.))) * vec3(.93, .95, .95) * (.62 + .38 * bubbles) * mix(vec3(.66, .84, .84), vec3(1.), deep) * mix(vec3(1.), vec3(.46, .68, .66), inside);
   c = mix(c, foam, clamp(mask, 0., 1.) * .96);
+  if (uGlow.z > 0.) {   // plankton flares up where the water is torn and dies away behind it
+    float torn = max(max(churn, splash), max(feather * 1.4, veil)), stir = max(max(torn, trail * trail), max(wake.r * wake.r * 1.3, skirt));
+    float rise = face * smoothstep(.35, 1.1, vPos.y / H);                 // the wave stirs it by drawing up its face
+    c += uGlow * (clamp(mask, 0., 1.) * (.08 + stir * (.16 + 1.5 * bubbles * bubbles * bubbles)) + .20 * stir * stir + rise * (.05 + .7 * streak) + .10 * inside);
+  }
 
   // Where the sea thins out to nothing, the sand shows through.
   float shallow = max(d1, 0.) * ray; c = mix(behind, c, smoothstep(0., mix(.05, .35, beach * mask), shallow));

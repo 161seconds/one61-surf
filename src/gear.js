@@ -1,4 +1,6 @@
 // What the shop sells. Prices are in shell coins; a practised rider brings home about ninety from one ride.
+import { SCENES } from './scenes.js'
+
 // A board handles a little differently from the first one: turn, glide and spin are shares of what that one does.
 const FINS = [[-0.84, 0, 1.15, 0], [-0.62, 0.15, 0.8, -0.05], [-0.62, -0.15, 0.8, 0.05]]      // along, across, size, toe-in
 
@@ -49,7 +51,7 @@ export const EXTRAS = [
   { id: 'phao-vit', name: 'Phao vịt', price: 350, say: 'Biết bơi rồi vẫn đeo, cho có bạn.' },
 ]
 
-export const SHELVES = { board: BOARDS, outfit: OUTFITS, extra: EXTRAS }
+export const SHELVES = { board: BOARDS, outfit: OUTFITS, extra: EXTRAS, scene: SCENES }
 export const find = (kind, id) => SHELVES[kind]?.find(a => a.id === id)
 
 const WORDS = { turn: 'quẹo', glide: 'giữ tốc độ', spin: 'xoay' }

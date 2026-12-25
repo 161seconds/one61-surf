@@ -1,4 +1,4 @@
-// What the player keeps between visits: shell coins, what they bought, what they wear, the camera they like.
+// What the player keeps between visits: shell coins, what they bought, what they wear, where they surf, the camera they like.
 import { EXTRAS, SHELVES, find } from './gear.js'
 
 export const RATE = 100                                            // points from tricks that make one coin
@@ -24,14 +24,14 @@ export function createLocker(store) {
   const change = f => { now = { ...read(), ...f(now) }; try { store.set(JSON.stringify(now)) } catch {} }
   const has = (kind, id) => { const a = find(kind, id); return !!a && (a.price === 0 || now.owned.includes(id)) }
   const worn = kind => has(kind, now.wear[kind]) ? find(kind, now.wear[kind]) : SHELVES[kind][0]
-  // One board and one outfit at a time; extras go on next to each other.
+  // One board, one outfit and one place at a time; extras go on next to each other.
   const put = (old, kind, id, on = true) => kind === 'extra' ? { extras: [...old.extras.filter(e => e !== id), ...on ? [id] : []] } : { wear: { ...old.wear, [kind]: id } }
   read()
 
   return {
     has,
     get coins() { return now.coins },
-    get wearing() { return { board: worn('board'), outfit: worn('outfit'), extras: EXTRAS.filter(({ id }) => has('extra', id) && now.extras.includes(id)) } },
+    get wearing() { return { board: worn('board'), outfit: worn('outfit'), scene: worn('scene'), extras: EXTRAS.filter(({ id }) => has('extra', id) && now.extras.includes(id)) } },
     get front() { return now.front }, set front(on) { change(() => ({ front: !!on })) },
     earn(points) {
       const coins = Number.isFinite(points) ? Math.max(0, Math.floor(points / RATE)) : 0

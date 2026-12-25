@@ -4,10 +4,12 @@ import { boardMesh } from './board.js'
 import { GRAIN, PLACES, createRig, extraMesh } from './extras.js'
 import { Program, mesh, target, texture } from './gl.js'
 import { BOARDS, OUTFITS } from './gear.js'
-import { add, lookAt, mul, ortho, perspective, sub } from './math.js'
+import { add, dot, lookAt, mix, mul, ortho, perspective, sub } from './math.js'
 import { SHEET, deckSheet } from './paint.js'
-import { SHADOW_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
+import { SCENES } from './scenes.js'
+import { LAMP_GLSL, SHADOW_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
 import { WAVE_GLSL } from './shaders/wave.glsl.js'
+import { sunAt } from './sky.js'
 import { GLOW_GLSL } from './water.js'
 
 const SHADOW = 1024, REACH = 3.4
@@ -18,10 +20,10 @@ const CUT = /* glsl */`
 uniform vec4 uCut;                                         // end of the sleeve along the arm, heights of the shirt's hem, the trousers' hem and the collar
 float alongArm(vec3 p) { return (abs(p.x) - .17) * .702 - (p.y - 1.41) * .712; }
 `
-const SKIN = CUT + /* glsl */`
+const SKIN = CUT + LAMP_GLSL + /* glsl */`
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec4 aBones; layout(location=3) in vec4 aWeights; layout(location=4) in vec3 aBare; layout(location=5) in vec3 aBareNormal;
 uniform vec4 uBones[${BONES.length * 3}]; uniform mat4 uViewProj; uniform vec3 uShift; uniform vec4 uLoose;
-out vec3 vPos, vNormal, vBind, vOut;
+out vec3 vPos, vNormal, vBind, vOut, vWarm;
 void main() {
   // Long trousers hang on the bare leg, shorts are part of the body.
   bool longLegs = uCut.z < .6; vec3 at = longLegs ? aBare : aPos, n = longLegs ? aBareNormal : aNormal; vBind = at; vOut = n;
@@ -32,32 +34,32 @@ void main() {
   float legs = step(ax, .3) * step(at.y, uCut.y) * mix(uLoose.w, uLoose.z, smoothstep(.25, .85, at.y)) * smoothstep(uCut.z - .006, uCut.z + .006, at.y);
   vec4 p = vec4(at + n * (shirt + sleeve + legs), 1.), a = vec4(0.), b = a, c = a;
   for (int i = 0; i < 4; i++) { int k = int(aBones[i] + .5) * 3; a += uBones[k] * aWeights[i]; b += uBones[k + 1] * aWeights[i]; c += uBones[k + 2] * aWeights[i]; }
-  vPos = vec3(dot(a, p), dot(b, p), dot(c, p)) + uShift; vNormal = vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n));
+  vPos = vec3(dot(a, p), dot(b, p), dot(c, p)) + uShift; vNormal = vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)); vWarm = lampLight(vPos, normalize(vNormal));
   gl_Position = uViewProj * vec4(vPos, 1.);
 }`
-const PLANK = /* glsl */`
+const PLANK = LAMP_GLSL + /* glsl */`
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal;
-uniform mat3 uTurn; uniform vec3 uShift; uniform mat4 uViewProj; out vec3 vPos, vNormal, vBind, vOut;
-void main() { vBind = aPos; vOut = aNormal; vPos = uTurn * aPos + uShift; vNormal = uTurn * aNormal; gl_Position = uViewProj * vec4(vPos, 1.); }`
+uniform mat3 uTurn; uniform vec3 uShift; uniform mat4 uViewProj; out vec3 vPos, vNormal, vBind, vOut, vWarm;
+void main() { vBind = aPos; vOut = aNormal; vPos = uTurn * aPos + uShift; vNormal = uTurn * aNormal; vWarm = lampLight(vPos, vNormal); gl_Position = uViewProj * vec4(vPos, 1.); }`
 
 const LIGHT = WAVE_GLSL + SKY_GLSL + SHADOW_GLSL + GLOW_GLSL + /* glsl */`
-in vec3 vPos, vNormal, vBind; out vec4 color;
-uniform vec3 uCam; uniform float uGloss;                   // 1 for wet things, less on the dry beach
+in vec3 vPos, vNormal, vBind, vWarm; out vec4 color;
+uniform vec3 uCam, uBounce; uniform float uGloss;          // 1 for wet things, less on the dry beach
 uniform float uAlone;                                      // the exposure for a picture for the shelves of the shop, or 0
 float thin = 0., glow = 0.;                                // how much of the sun comes through from behind: petals, leaves, cloth; and how much wanders about inside: a ring full of air
-// Sun, sky, turquoise light bouncing off the water, and a wet shine.
+// Sun, sky, coloured light bouncing off the water, and a wet shine.
 vec3 shade(vec3 base, vec3 N, float shine, float soft) {
   shine *= uGloss;
   vec3 V = normalize(uCam - vPos), T = sunThrough(vPos) * riderShadow(vPos + N * mix(.045, .012, clamp(dot(N, uSunDir) * 2., 0., 1.)));
   float sun = max(0., (dot(N, uSunDir) + soft) / (1. + soft)), nv = max(dot(N, V), 0.);
-  vec3 sky = skyAt(normalize(vec3(N.x, max(N.y, 0.) + .12, N.z)), 6.5), bounce = vec3(.10, .30, .29) * dot(skyAt(vec3(.1, .9, .1), 6.), vec3(.5));
-  vec3 c = base * (uSunColor * T * (sun + thin * max(0., -dot(N, uSunDir))) / PI + uSunColor * glow + sky * (.55 + .45 * N.y) + bounce * (1.15 - .75 * N.y));
+  vec3 sky = skyAt(normalize(vec3(N.x, max(N.y, 0.) + .12, N.z)), 6.5), bounce = uBounce * dot(skyAt(vec3(.1, .9, .1), 6.), vec3(.5)) + mix(uGlow, vec3(dot(uGlow, vec3(.3, .5, .2))), .5) * .38 * smoothstep(.6, 1., uGloss);
+  vec3 c = base * (uSunColor * T * (sun + thin * max(0., -dot(N, uSunDir))) / PI + uSunColor * glow + sky * (.55 + .45 * N.y) + bounce * (1.15 - .75 * N.y) + vWarm);
   vec3 H = normalize(V + uSunDir); float f = .035 + .965 * pow(1. - max(nv, .2), 5.);
   c += uSunColor * T * step(0., dot(N, uSunDir)) * shine * (.05 * pow(max(dot(N, H), 0.), 90.) * 6. + .012 * pow(max(dot(N, H), 0.), 14.));
   c += skyAt(normalize(reflect(-V, N) + vec3(0., .08, 0.)), 4.5) * f * shine * .8;
   // Light wraps round the edge when the sun stands behind.
   c += base * uSunColor * T * pow(1. - nv, 3.) * max(0., -dot(V, uSunDir)) * .35;
-  return haze(c, vPos - uCam, distance(vPos, uCam));
+  return uAlone > 0. ? c : haze(c, vPos - uCam, distance(vPos, uCam));
 }
 float edge(float d) { float w = fwidth(d) * .7 + 1e-5; return smoothstep(-w, w, d); }     // 1 where d > 0
 vec4 shown(vec3 c) { return vec4(uAlone > 0. ? pow(1. - exp(-c * uAlone), vec3(1. / 2.2)) : c, 1.); }
@@ -190,12 +192,12 @@ void main() {
   color = vec4(shade(c, N, mix(1.3, .35, wax), .05), 1.);
 }`
 // Every point of an accessory follows two places at once, by the share it was given (extras.js).
-const HANG = /* glsl */`
+const HANG = LAMP_GLSL + /* glsl */`
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec4 aTint; layout(location=3) in vec3 aGrain; layout(location=4) in vec3 aPlace;
-uniform vec4 uPlaces[${PLACES.count * 3}]; uniform mat4 uViewProj; uniform vec3 uShift; out vec3 vPos, vNormal, vBind, vGrain; out vec4 vTint;
+uniform vec4 uPlaces[${PLACES.count * 3}]; uniform mat4 uViewProj; uniform vec3 uShift; out vec3 vPos, vNormal, vBind, vGrain, vWarm; out vec4 vTint;
 void main() {
   int i = int(aPlace.x + .5) * 3, j = int(aPlace.y + .5) * 3; vec4 p = vec4(aPos, 1.), a = mix(uPlaces[i], uPlaces[j], aPlace.z), b = mix(uPlaces[i + 1], uPlaces[j + 1], aPlace.z), c = mix(uPlaces[i + 2], uPlaces[j + 2], aPlace.z);
-  vPos = vec3(dot(a, p), dot(b, p), dot(c, p)) + uShift; vNormal = vec3(dot(a.xyz, aNormal), dot(b.xyz, aNormal), dot(c.xyz, aNormal)); vBind = aPos; vTint = aTint; vGrain = aGrain; gl_Position = uViewProj * vec4(vPos, 1.);
+  vPos = vec3(dot(a, p), dot(b, p), dot(c, p)) + uShift; vNormal = vec3(dot(a.xyz, aNormal), dot(b.xyz, aNormal), dot(c.xyz, aNormal)); vWarm = lampLight(vPos, normalize(vNormal)); vBind = aPos; vTint = aTint; vGrain = aGrain; gl_Position = uViewProj * vec4(vPos, 1.);
 }`
 // What the accessories are made of (GRAIN in extras.js); vGrain.xy says where on the piece we are.
 const TRIM = LIGHT + /* glsl */`
@@ -229,6 +231,16 @@ void main() {
   color = shown(c);
 }`
 const NOTHING = 'void main() {}'
+const SUN = sunAt(7.2), MORNING = { ...SCENES[0].look, uMist: [0, 1, 0], uSunDir: SUN.dir, uSunColor: SUN.color }      // the light for the pictures on the shelves
+// Their sky is painted, pale below and blue above, so they look the same whatever the place and the hour. It is laid out like the real one: skyUv in common.glsl.js.
+function paintedSky(w, h) {
+  const data = new Float32Array(w * h * 4)
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const up = Math.sin(((j + 0.5) / h) ** 2 * Math.PI / 2), out = Math.sqrt(1 - up * up), a = ((i + 0.5) / w - 0.5) * 2 * Math.PI, sun = Math.max(0, dot([out * Math.cos(a), up, out * Math.sin(a)], SUN.dir)) ** 6
+    data.set([0, 1, 2].map(k => mix([1, 1.15, 1.15][k], [0.10, 0.19, 0.37][k], up ** 0.45) + 0.06 * SUN.color[k] * sun), (j * w + i) * 4)
+  }
+  return data
+}
 
 // Turns the points a little to the side and forward, puts their middle at the given place and returns how much of a square they fill. m is a 3x4 matrix in rows.
 function present(points, m, place) {
@@ -251,7 +263,7 @@ export function createSurfer(gl, { outfit: first = OUTFITS[0], extras: more = []
   const trimmings = { extras: [HANG, TRIM], 'extras shadow': [HANG, NOTHING] }, trimmed = () => Object.keys(trimmings).map(name => tailor.get(name)), ready = () => trimmed().every(p => p.ready)
   const tailor = createTailor(name => new Program(gl, name, ...trimmings[name] ?? [SKIN, BODY(name)]), [...Object.keys(PRINTS), ...Object.keys(trimmings)])
   const deck = new Program(gl, 'board', PLANK, DECK), bodyDark = new Program(gl, 'surfer shadow', SKIN, NOTHING), deckDark = new Program(gl, 'board shadow', PLANK, NOTHING)
-  const b = bodyMesh()
+  const b = bodyMesh(), morning = { ...MORNING, uSky: texture(gl, 64, 32, 'rgba16f', { data: paintedSky(64, 32), wrap: 'repeatX' }) }
   const skin = mesh(gl, { pos: [0, 3, b.pos], nrm: [1, 3, b.nrm], bones: [2, 4, b.bones], weights: [3, 4, b.weights, { normalized: true }], bare: [4, 3, b.bare], bareNrm: [5, 3, b.bareNrm] }, b.index)
   const paint = texture(gl, SHEET.w, SHEET.h, 'rgba8', { mips: true, aniso: 8 })
   const rig = createRig(), models = {}, model = ({ id }) => models[id] ??= (m => mesh(gl, { pos: [0, 3, m.pos], nrm: [1, 3, m.nrm], tint: [2, 4, m.tint], grain: [3, 3, m.grain], place: [4, 3, m.place] }, m.index))(extraMesh(id))
@@ -284,7 +296,7 @@ export function createSurfer(gl, { outfit: first = OUTFITS[0], extras: more = []
     },
     draw(frame) { body.use(frame, one); skin.draw(); deck.use(frame, two); plank.draw(); if (trims.length) { tailor.get('extras').use(frame, three); for (const w of trims) w.draw() } },
     // An article without the person in it, for the shelves of the shop: w by h pixels, lowest row first, null while its program is not ready.
-    // It faces the morning sun on the beach. Clothes are shown so many metres down from the collar, an extra as large as it fits.
+    // It faces the morning sun, wherever the surfer is by now. Clothes are shown so many metres down from the collar, an extra as large as it fits.
     picture(frame, article, w, h, metres) {
       const { look } = article, program = tailor.get(look ? look.print : 'extras'); if (!program.ready) return null
       const paint = texture(gl, w, h, 'rgba8'), depth = texture(gl, w, h, 'depth', { filter: 'nearest' }), fb = target(gl, [paint], { depth }), px = new Uint8ClampedArray(w * h * 4); let mid = 3 + 1.55 - metres / 2
@@ -292,7 +304,7 @@ export function createSurfer(gl, { outfit: first = OUTFITS[0], extras: more = []
       if (!look) { mid = 4; metres = present(extraMesh(article.id).pos, turn, [0, mid, 24]) }
       fb.bind(); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       const eye = [0, mid, 20.8], view = { uShift: [0, 0, 0], uGloss: 0.4, uAlone: 0.62, uCam: eye, uViewProj: mul(perspective(2 * Math.atan(metres / 2 / 3.2), w / h, 0.1, 50), lookAt(eye, [0, mid, 24])) }
-      program.use(frame, view, look ? { ...dress(article), uBones: everywhere(BONES.length) } : { uPlaces: everywhere(PLACES.count) }); (look ? skin : model(article)).draw()
+      program.use(frame, morning, view, look ? { ...dress(article), uBones: everywhere(BONES.length) } : { uPlaces: everywhere(PLACES.count) }); (look ? skin : model(article)).draw()
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer)); for (const t of [fb, paint, depth]) t.free()
       return px
     },

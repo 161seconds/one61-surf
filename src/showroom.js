@@ -1,16 +1,19 @@
 // The shop stands on the beach: the surfer in front of the surf shack, one hand on the board planted next to them.
 // It is laid out as the customer sees it, in metres from the middle of the pair: x to the right, y up from the sand,
 // z towards the customer. A drag turns the pair round like a turntable, so the sun always falls on what is looked at.
+// Where the places are sold the customer steps behind the pair, and all of them look out over the beach; there a drag turns the view.
 import { BIND, J, LENGTH } from './body.js'
 import { landHeight } from './beach.js'
 import { widthAt } from './board.js'
 import { aside, lens } from './camera.js'
 import { reach } from './pose.js'
-import { WORLD } from './wave.js'
-import { add, cross, ease, lerp3, mix, norm } from './math.js'
+import { SPACING, WORLD, crestX } from './wave.js'
+import { add, clamp, cross, ease, lerp3, mix, norm } from './math.js'
 
 const SPOT = { x: 838, z: 23.4 }, SURFER = -0.4, HAND = 0.1        // the pair's place on the coast; the surfer and the held rail, across
 const FOV = 0.62, REST = -0.14, DEEP = 0.22                         // lens, the way the pair faces at first, how far the tail sits in the sand
+// The view: its lens, how far behind the pair the customer stands, how high the eye is, how far to either side one can look.
+const WIDE = 0.86, BACK = 4.7, EYE = 2.25, ROUND = 0.8, TAU = 2 * Math.PI
 
 // Joints and board at time t. ground(x, z) is the height of the sand; look says how far the head turns to the customer;
 // ring is 1 when there is a swim ring round the waist: one hand rests on it and the other arm stays above it.
@@ -35,28 +38,44 @@ function stand(shape, t, look, ground, ring) {
 }
 
 export function createShowroom({ still = false } = {}) {
-  const pose = { joints: new Float64Array(BIND.length), board: null, centre: [0, 0, 0], dry: true, ...still && { wind: [0, 0, 0] } }, view = { eye: [0, 0, 0], at: [0, 0, 1], up: [0, 1, 0], fov: FOV }
+  const pose = { joints: new Float64Array(BIND.length), board: null, centre: [0, 0, 0], dry: true, ...still && { wind: [0, 0, 0] } }, view = { eye: [0, 0, 0], at: [0, 0, 1], up: [0, 1, 0], fov: FOV, flock: 0 }
   let x0 = SPOT.x, t = 0, goal = 0, turned = 0, focus = [0, 0, 0], far = 4, ring = 0, fresh = true
+  let goods = 'board', shown = null, sight = false, swing = 0, pace = 0, best = 0, peek = 0, peeked = 0, waveX = 0, here = null      // swing: 0 in front of the pair, 1 behind it
   return {
     pose, view,
     // The coast repeats: this is the shop nearest to where the ride was.
-    open(waveX) { x0 = SPOT.x + WORLD * Math.round((waveX - SPOT.x) / WORLD); t = goal = turned = 0; fresh = true },
-    turn(by) { goal += by },
-    update(dt, { board, extras = [], aisle, w, h }) {
-      t += still ? 0 : dt; turned += (goal - turned) * (still ? 1 : ease(dt, 0.09))
-      const a = REST + turned + (still ? 0 : 0.16 * Math.sin(t * 0.42)), sin = Math.sin(a), cos = Math.cos(a), k = still || fresh ? 1 : ease(dt, 0.3)
+    open(waveX) { x0 = SPOT.x + WORLD * Math.round((waveX - SPOT.x) / WORLD); view.flock = x0 + 40; t = goal = turned = peek = 0; here = null; fresh = true },
+    turn(by) { if (sight) peek = clamp(peek + by * 0.17, -ROUND, ROUND); else goal += by },
+    // Where the main crest is now: one after the other rolls past, and the one that throws its lip is the first in sight.
+    wave(dt, place, swell) {
+      const first = x0 + (SPOT.z + swell.breakS) / Math.tan(place.facing * TAU / 360 + 0.45) - crestX(swell, swell.breakS)
+      if (place !== here) { here = place; waveX = first }
+      waveX += swell.V * dt; return waveX -= SPACING * Math.floor((waveX - first) / SPACING)
+    },
+    update(dt, { board, extras = [], aisle, scene, w, h }) {
+      const now = still || fresh, k = now ? 1 : ease(dt, 0.3), quick = now ? 1 : ease(dt, 0.09)
+      sight = aisle === 'scene'; if (!sight) goods = aisle; if (!sight || scene !== shown) { shown = scene; peek = 0 }
+      if (sight) best += (scene.facing * TAU / 360 - best) * (swing < 0.01 ? 1 : k)
+      if (now) { swing = +sight; pace = 0 } else { pace += ((sight - swing) * 22 - pace * 9.4) * dt; swing = clamp(swing + pace * dt, 0, 1) }
+      t += still ? 0 : dt; turned += (goal - turned) * (still ? 1 : ease(dt, 0.09)); peeked += (peek - peeked) * quick
+      // Behind the pair: they look at the view as well, by whichever turn is the shorter one.
+      const free = REST + turned + (still ? 0 : 0.16 * Math.sin(t * 0.42)), out = best - TAU / 4, a = mix(free, out + TAU * Math.round((free - out) / TAU), swing), sin = Math.sin(a), cos = Math.cos(a)
       const round = ([x, y, z]) => [x * cos + z * sin, y, z * cos - x * sin], base = landHeight(x0, SPOT.z), place = ([x, y, z]) => [x0 - x, base + y, SPOT.z - z]
       const ground = (x, z) => { const p = place(round([x, 0, z])); return landHeight(p[0], p[2]) - base }
       ring += (extras.some(e => e.id === 'phao-vit') - ring) * k
-      const { joints, board: b } = stand(board.shape, t, -0.7 * Math.sin(a), ground, ring), put = p => place(round(p)), dir = v => { const [x, y, z] = round(v); return [-x, y, -z] }
+      const { joints, board: b } = stand(board.shape, t, mix(-0.7 * Math.sin(a), peeked, swing), ground, ring), put = p => place(round(p)), dir = v => { const [x, y, z] = round(v); return [-x, y, -z] }
       for (const n in joints) pose.joints.set(put(joints[n]), J[n] * 3)
       pose.board = { pos: put(b.pos), fwd: dir(b.fwd), up: dir(b.up), right: dir(b.right) }; pose.centre = place([0, 1.1, 0])
 
       // The camera looks at the middle of what is for sale and stands as far back as the free part of the window asks for.
-      const long = 2 * board.shape.half - DEEP, [tall, broad, mid] = { board: [mix(2.5, long, 0.7) / 2 + 0.06, 0.46, [mix(SURFER, b.pos[0], 0.72), long / 2, b.pos[2]]], outfit: [0.99, 0.46, [SURFER, 0.9, 0]], extra: [0.55, 0.4, [SURFER, 1.36, 0]] }[aisle]
+      const long = 2 * board.shape.half - DEEP, [tall, broad, mid] = { board: [mix(2.5, long, 0.7) / 2 + 0.06, 0.46, [mix(SURFER, b.pos[0], 0.72), long / 2, b.pos[2]]], outfit: [0.99, 0.46, [SURFER, 0.9, 0]], extra: [0.55, 0.4, [SURFER, 1.36, 0]] }[goods]
       const wide = w > h, T = Math.tan(lens(FOV, w, h) / 2), need = Math.max(tall / (T * (wide ? 0.9 : 0.44)), broad / (T * w / h * (wide ? 0.42 : 0.9))) + 0.12
       far += (need - far) * k; focus = focus.map((x, i) => x + (round(mid)[i] - x) * k); fresh = false
-      view.at = place(focus); view.eye = place(add(focus, [0, 0.28, far]))
+      // way: where the customer looks, turning from the land by way of the direction one surfs in out to sea.
+      const way = mix(-TAU / 4, best + peeked, swing), ahead = [-Math.cos(way), 0, Math.sin(way)], right = [-Math.sin(way), 0, -Math.cos(way)]
+      view.fov = mix(FOV, WIDE, swing); const side = BACK * Math.tan(lens(WIDE, w, h) / 2) * w / h * (wide ? 0.33 : 0.5)      // the pair stands to the right of the view
+      const mark = lerp3(focus, add([0, EYE - 0.12, 0], right, -side), swing), eye = add(add(mark, ahead, -mix(far, BACK, swing)), [0, mix(0.28, 0.12, swing), 0])
+      view.at = place(mark); view.eye = place(eye)
     },
   }
 }

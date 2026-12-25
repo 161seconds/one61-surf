@@ -1,5 +1,5 @@
-// What happens when: the title with the autopilot riding, the run, the fall, the result, the shop. No WebGL and no DOM in here.
-import { DEFAULTS, makeSwell } from './wave.js'
+// What happens when: the title with the autopilot riding, the run, the fall, the result, the shop, the move to another place. No WebGL and no DOM in here.
+import { makeSwell } from './wave.js'
 import { newRide, retune, step } from './ride.js'
 import { createLocker } from './locker.js'
 import { pilot } from './pilot.js'
@@ -10,12 +10,13 @@ export const RANGE = { swell: [3.2, 5.4], slope: [0.06, 0.26], angle: [50, 62] }
 
 // store: { get(), set(value) } keeps the best score between visits; it may throw when the browser forbids it.
 export function createGame({ store, locker = createLocker({ get: () => null, set() {} }) }) {
-  let w = makeSwell(), goal = { ...DEFAULTS }, sea = { ...DEFAULTS }, best = 0
+  const seas = new Map()                                    // the seabed of every place, the way the player left it
+  let place = locker.wearing.scene, goal = { ...place.sea }, sea = { ...goal }, w = makeSwell(sea), best = 0
   try { const n = Number(store.get()); if (Number.isFinite(n) && n > 0) best = Math.round(n) } catch {}
 
   const game = {
     mode: 'title', ride: newRide(w), result: null,
-    get w() { return w }, get sea() { return sea }, get goal() { return goal }, get best() { return best },
+    get place() { return place }, get w() { return w }, get sea() { return sea }, get goal() { return goal }, get best() { return best },
     // The sea glides to the new shape over the next second.
     reshape(change) {
       for (const k in RANGE) if (Number.isFinite(change[k])) goal = { ...goal, [k]: clamp(change[k], ...RANGE[k]) }
@@ -27,6 +28,11 @@ export function createGame({ store, locker = createLocker({ get: () => null, set
       return coins
     },
     toTitle: () => game.start('title'), toShop: () => game.start('shop'),
+    // The sea of the other place is there at once, and the ride begins afresh on it.
+    move(next) {
+      seas.set(place, goal); place = next; goal = seas.get(next) ?? { ...next.sea }; sea = { ...goal }; w = makeSwell(sea)
+      return game.start(game.mode)
+    },
     // Changes the points from tricks into coins, once; the autopilot's do not count.
     cash() { if (game.mode !== 'ride') return 0; const coins = locker.earn(game.ride.tricks); game.ride.tricks = 0; return coins },
     update(keys, dt) {

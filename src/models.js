@@ -1,4 +1,4 @@
-// Small models for the beach, built from code: palms, parasols, basket boats, fishing boats, people.
+// Small models for the beach and the sea off it, built from code: palms, parasols, boats, floating houses, people.
 // Every vertex carries a place, a normal, a colour and how much the wind moves it.
 import { add, cross, norm, random, scale, sub } from './math.js'
 
@@ -9,6 +9,8 @@ function builder() {
   }
   // Strip of a palm frond: u counts leaflets along the rib, v runs from the rib to the tips. The shader cuts out the gaps.
   const frond = (a, b, c, d, colour, sway, n, [u0, u1, v0, v1]) => { while (leaf.length < pos.length / 3 * 2) leaf.push(0); quad(a, b, c, d, colour, sway, n); leaf.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1) }
+  // What f draws shines after dark, so many times brighter than its colour.
+  const lit = (power, f) => { while (leaf.length < pos.length / 3 * 2) leaf.push(0); f(); while (leaf.length < pos.length / 3 * 2) leaf.push(-1, power) }
   const quad = (a, b, c, d, colour, sway = [0, 0, 0, 0], n) => { tri(a, b, c, colour, [sway[0], sway[1], sway[2]], n && [n[0], n[1], n[2]]); tri(a, c, d, colour, [sway[0], sway[2], sway[3]], n && [n[0], n[2], n[3]]) }
   // Round tube along a path; radius and colour may change on the way.
   const tube = (path, radius, sides, colour, sway = () => 0) => {
@@ -34,7 +36,7 @@ function builder() {
     for (const [a, b, d, e] of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) quad(q[a], q[b], q[d], q[e], colour)
   }
   const blob = (c, r, colour, sides = 7) => turn(Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + i / 4 * Math.PI; return [Math.cos(a) * r[0] + 1e-4, Math.sin(a) * r[1]] }), sides, colour, c)
-  return { tri, quad, frond, tube, turn, box, blob, done: () => { while (leaf.length && leaf.length < pos.length / 3 * 2) leaf.push(0); return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), col: new Uint8Array(col), leaf: leaf.length ? new Float32Array(leaf) : null } } }
+  return { tri, quad, frond, lit, tube, turn, box, blob, done: () => { while (leaf.length && leaf.length < pos.length / 3 * 2) leaf.push(0); return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), col: new Uint8Array(col), leaf: leaf.length ? new Float32Array(leaf) : null } } }
 }
 
 const WOOD = [0.36, 0.25, 0.16], STRAW = [0.56, 0.42, 0.24], SKIN = [0.5, 0.29, 0.18]
@@ -89,8 +91,17 @@ export function basket() {
   return b.done()
 }
 
-// Wooden fishing boat, blue with a red band and painted eyes on the bow (+x).
-export function fisher() {
+// Bamboo pole in the sand, a silk lantern hanging from its bent tip.
+export const LANTERN = [0.6, 2.06, 0]
+export function lamp() {
+  const b = builder(), [x, y] = LANTERN
+  b.tube([[0, -0.4, 0], [0.02, 1.2, 0], [0.1, 2.15, 0], [0.32, 2.56, 0], [x, 2.54, 0]], t => 0.034 - 0.016 * t, 6, STRAW); b.tube([[x, 2.54, 0], [x, y + 0.2, 0]], () => 0.007, 3, WOOD)
+  b.lit(6, () => b.turn([[0.09, -0.21], [0.18, -0.12], [0.21, 0], [0.18, 0.12], [0.09, 0.21]], 12, (i, k) => scale([0.95, 0.40, 0.10], k % 2 ? 0.8 : 1), [x, y, 0])); for (const s of [-1, 1]) b.box([x, y + s * 0.22, 0], [0.15, 0.03, 0.15], WOOD)
+  b.tube([[x, y - 0.22, 0], [x, y - 0.42, 0]], t => 0.02 - 0.012 * t, 4, [0.62, 0.05, 0.03]); return b.done()
+}
+
+// Wooden fishing boat, blue with a red band and painted eyes on the bow (+x); at night it carries bright lamps that call the squid.
+export function fisher(squid) {
   const b = builder(), N = 12, blue = [0.03, 0.20, 0.42], red = [0.56, 0.05, 0.03], deck = [0.42, 0.30, 0.18]
   const rib = i => { const t = i / N * 2 - 1, w = 1.55 * (1 - Math.abs(t) ** (t > 0 ? 2.2 : 5)) + 0.04, top = 1.15 + 0.95 * Math.max(0, t) ** 2 + 0.25 * t * t; return { x: t * 5.4, w, top } }
   for (let i = 0; i < N; i++) for (const s of [-1, 1]) {
@@ -102,6 +113,59 @@ export function fisher() {
   b.box([-2.4, 2.0, 0], [2.4, 1.6, 1.7], [0.10, 0.36, 0.42]); b.box([-2.4, 2.86, 0], [2.9, 0.12, 2.1], [0.75, 0.70, 0.56]); b.box([-1.15, 2.2, 0], [0.06, 0.6, 1.3], [0.05, 0.07, 0.09])
   b.tube([[0.6, 1, 0], [0.6, 5.4, 0]], t => 0.07 - 0.03 * t, 6, WOOD); b.tube([[0.6, 5.3, 0], [4.9, 2.1, 0]], () => 0.015, 4, WOOD); b.tube([[0.6, 5.3, 0], [-3.7, 2.9, 0]], () => 0.015, 4, WOOD)
   b.quad([0.62, 5.3, 0], [0.62, 4.75, 0], [-0.25, 4.7, 0.1], [-0.25, 5.25, 0.1], [0.78, 0.03, 0.03], [0, 0, 1, 1])
+  if (squid) for (const s of [-1, 1]) { b.tube([[-3.6, 3.5, s * 1.1], [3.4, 3.5, s * 1.1]], () => 0.03, 4, WOOD); for (const x of [-3.5, 3.3]) b.tube([[x, 1.2, s * 1.1], [x, 3.55, s * 1.1]], () => 0.03, 4, WOOD); b.lit(16, () => { for (let i = 0; i < 5; i++) b.blob([-3 + i * 1.5, 3.32, s * 1.1], [0.13, 0.16], [0.80, 1, 0.86], 7) }) }
+  return b.done()
+}
+
+// Hạ Long junk: a broad wooden hull, high at the stern, and sails of brown cloth that fan out on their battens (+x is the bow).
+export function junk() {
+  const b = builder(), N = 14, wood = [0.17, 0.085, 0.04], pale = [0.40, 0.25, 0.12], cloth = [0.50, 0.185, 0.06]
+  const rib = i => { const t = i / N * 2 - 1; return { x: t * 8.2, w: 2.15 * (1 - Math.max(0, t) ** 2.3) * (1 - 0.35 * Math.max(0, -t) ** 3) + 0.05, top: 1.5 + 1.1 * Math.max(0, t) ** 2.2 + 1.7 * Math.max(0, -t - 0.25) ** 1.4 } }
+  for (let i = 0; i < N; i++) for (const s of [-1, 1]) {
+    const p = rib(i), q = rib(i + 1), at = (r, h, f) => [r.x + 0.5 * h * Math.max(0, r.x / 8.2) ** 2, h, s * r.w * f], face = (a, c, d, e, colour) => s > 0 ? b.quad(a, e, d, c, colour) : b.quad(a, c, d, e, colour)
+    face(at(p, -0.7, 0.5), at(q, -0.7, 0.5), at(q, 0.45, 0.93), at(p, 0.45, 0.93), wood); face(at(p, 0.45, 0.93), at(q, 0.45, 0.93), at(q, q.top - 0.3, 1), at(p, p.top - 0.3, 1), scale(wood, 1.35))
+    face(at(p, p.top - 0.3, 1), at(q, q.top - 0.3, 1), at(q, q.top, 1.05), at(p, p.top, 1.05), pale); face(at(p, p.top - 0.18, 1), at(q, q.top - 0.18, 1), [q.x, q.top - 0.18, 0], [p.x, p.top - 0.18, 0], pale)
+  }
+  const back = rib(0); b.quad([back.x, -0.7, -back.w * 0.5], [back.x, -0.7, back.w * 0.5], [back.x, back.top, back.w], [back.x, back.top, -back.w], scale(wood, 1.2))
+  b.box([-2.6, 2.35, 0], [6.4, 1.7, 2.9], [0.34, 0.19, 0.09]); b.box([-2.6, 3.28, 0], [7, 0.14, 3.4], pale); for (let i = 0; i < 6; i++) b.box([-5.2 + i * 1.05, 2.5, 0], [0.62, 0.7, 2.96], [0.04, 0.05, 0.06])
+  // Every sail hangs on a mast at x; its battens lie flat at the foot and stand steep at the head.
+  for (const [x, foot, high, long, open] of [[5.9, 2.7, 6.2, 3.6, 0.5], [1.4, 3.5, 8.8, 5.6, 0.34], [-5.4, 4.2, 5.2, 3.2, 0.42]]) {
+    const n = 7, c = Math.cos(open), s = Math.sin(open)
+    const at = (i, u) => { const f = i / n, a = 0.05 + 1.12 * f ** 1.5, l = long * (1 + 0.14 * Math.sin(f * Math.PI) - 0.3 * f * f) * (i % 1 ? 0.95 : 1), d = long * (0.2 - 0.12 * f) - u * l * Math.cos(a), z = 0.07 * long * Math.sin(u * Math.PI); return [x + d * c - z * s, foot + high * 0.66 * f + u * l * Math.sin(a), d * s + z * c] }
+    b.tube([[x, 1, 0], [x, foot + high * 1.02, 0]], t => 0.12 - 0.07 * t, 6, WOOD)
+    for (let i = 0; i < n; i++) for (const h of [0, 0.5]) for (let k = 0; k < 4; k++) b.quad(at(i + h, k / 4), at(i + h, (k + 1) / 4), at(i + h + 0.5, (k + 1) / 4), at(i + h + 0.5, k / 4), scale(cloth, 0.78 + 0.13 * ((i * 5) % 4)), [0.4, 0.4, 0.4, 0.4])
+    for (let i = 0; i <= n; i++) b.tube([at(i, 0), at(i, 0.5), at(i, 1)], () => 0.045, 4, WOOD, () => 0.4)
+  }
+  b.quad([-8.1, 4.9, 0], [-8.1, 4.1, 0], [-9.3, 4.05, 0.1], [-9.3, 4.85, 0.1], [0.78, 0.03, 0.03], [0, 0, 0.9, 0.9]); b.tube([[-8.1, 2.6, 0], [-8.1, 5, 0]], () => 0.035, 4, WOOD)
+  return b.done()
+}
+
+const BARREL = [0.02, 0.15, 0.40], PLANK = [0.34, 0.27, 0.20]
+// A house of the floating village: planks on blue barrels, painted walls, a tin roof, washing on the line.
+export function house(kind) {
+  const b = builder(), wall = [[0.10, 0.42, 0.42], [0.66, 0.56, 0.32]][kind], tin = [[0.40, 0.13, 0.07], [0.14, 0.27, 0.40]][kind], cloths = [[0.75, 0.72, 0.68], [0.70, 0.10, 0.08], [0.85, 0.60, 0.10], [0.10, 0.28, 0.55]]
+  b.box([0, 0.62, 0], [9, 0.14, 7], PLANK); for (const s of [-1, 1]) for (let i = 0; i < 7; i++) b.tube([[-3.9 + i * 1.3, 0.24, s * 3.5], [-3.9 + i * 1.3, 0.24, s * 2.5]], () => 0.31, 8, BARREL)
+  b.box([-0.9, 1.95, -0.5], [5.4, 2.55, 4.2], wall); for (const x of [-2.6, 0.7]) b.box([x, 2.15, -0.5], [0.9, 0.9, 4.26], [0.05, 0.07, 0.08]); b.box([-0.95, 1.65, -0.5], [0.95, 1.95, 4.26], [0.16, 0.10, 0.06])
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x0 = -4.2 + i * 0.74, x1 = x0 + 0.74, c = scale(tin, 0.8 + 0.4 * ((i * 4) % 5) / 5), q = [[x0, 4.35, -0.5], [x1, 4.35, -0.5], [x1, 3.02, -0.5 + s * 3.05], [x0, 3.02, -0.5 + s * 3.05]]; s > 0 ? b.quad(q[0], q[3], q[2], q[1], c) : b.quad(q[0], q[1], q[2], q[3], c) }
+  for (const x of [-3.6, 1.8]) b.tri([x, 3.2, -2.6], [x, 3.2, 1.6], [x, 4.25, -0.5], wall); for (const z of [-3, 2]) b.tube([[2.3, 0.7, z], [2.3, 3.1, z]], () => 0.05, 5, PLANK)
+  b.turn([[0.6, 0], [0.6, 1.15], [0.35, 1.35], [0.01, 1.38]], 10, BARREL, [3.5, 0.7, -2.2])
+  b.tube([[2.6, 2.2, 2.9], [-3.8, 2.2, 2.9]], () => 0.012, 3, WOOD); for (const x of [2.6, -3.8]) b.tube([[x, 0.7, 2.9], [x, 2.3, 2.9]], () => 0.035, 4, WOOD); cloths.forEach((c, i) => b.quad([1.9 - i * 1.3, 2.2, 2.9], [1.2 - i * 1.3, 2.2, 2.9], [1.2 - i * 1.3, 1.25, 2.9], [1.9 - i * 1.3, 1.25, 2.9], c, [0, 0, 0.7, 0.7]))
+  if (kind) { b.tube([[4.2, 0.7, 3.2], [4.2, 4.6, 3.2]], () => 0.035, 4, WOOD); b.quad([4.2, 4.5, 3.2], [4.2, 3.8, 3.2], [3.15, 3.75, 3.3], [3.15, 4.45, 3.3], [0.78, 0.03, 0.03], [0, 0, 1, 1]) }
+  return b.done()
+}
+// Fish are kept between the planks, in nets that hang from them.
+export function cage() {
+  const b = builder(); for (let i = 0; i < 4; i++) b.box([-6 + i * 4, 0.42, 0], [0.45, 0.1, 8.6], PLANK); for (let i = 0; i < 3; i++) b.box([0, 0.46, -4 + i * 4], [12.6, 0.1, 0.45], PLANK)
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) b.tube([[-6.4 + i * 4, 0.15, -4 + k * 4], [-5.6 + i * 4, 0.15, -4 + k * 4]], () => 0.29, 7, BARREL)
+  return b.done()
+}
+// Little boat with a woven roof and someone rowing it.
+export function sampan() {
+  const b = builder(), N = 8, rib = i => { const t = i / N * 2 - 1; return { x: t * 2.9, w: 0.72 * (1 - Math.abs(t) ** 2.6) + 0.03, top: 0.42 + 0.42 * t * t } }
+  for (let i = 0; i < N; i++) for (const s of [-1, 1]) { const p = rib(i), q = rib(i + 1), a = [p.x, -0.25, s * p.w * 0.5], c = [q.x, -0.25, s * q.w * 0.5], d = [q.x, q.top, s * q.w], e = [p.x, p.top, s * p.w]; s > 0 ? b.quad(a, e, d, c, [0.20, 0.12, 0.06]) : b.quad(a, c, d, e, [0.20, 0.12, 0.06]); s > 0 ? b.quad(e, [p.x, 0.2, 0], [q.x, 0.2, 0], d, WOOD) : b.quad(e, d, [q.x, 0.2, 0], [p.x, 0.2, 0], WOOD) }
+  const arch = k => { const a = k / 8 * Math.PI; return [0.4 + 0.85 * Math.sin(a), 0.78 * Math.cos(a)] }
+  for (let k = 0; k < 8; k++) { const [y0, z0] = arch(k), [y1, z1] = arch(k + 1); b.quad([-1.5, y0, z0], [0.5, y0, z0], [0.5, y1, z1], [-1.5, y1, z1], scale(STRAW, k % 2 ? 0.7 : 0.9)) }
+  b.blob([1.45, 0.95, 0], [0.19, 0.36], [0.30, 0.10, 0.16], 7); b.blob([1.45, 1.36, 0], [0.09, 0.12], SKIN, 6); b.turn([[0.27, 1.40], [0.01, 1.62]], 12, [0.80, 0.70, 0.46], [1.45, 0, 0]); for (const s of [-1, 1]) { b.tube([[1.4, 1.1, s * 0.18], [1.75, 0.95, s * 0.4]], () => 0.035, 4, SKIN); b.tube([[1.5, 1.05, s * 0.3], [2.1, 0.1, s * 1.7]], () => 0.022, 4, WOOD) }
   return b.done()
 }
 
@@ -144,7 +208,17 @@ export function hut() {
   }
   b.box([0, 0.95, -1.7], [4.6, 0.1, 0.7], WOOD); b.box([0, 0.45, -1.9], [4.5, 0.95, 0.08], scale(STRAW, 0.8)); b.box([0, 1.6, 1.85], [5.0, 1.9, 0.06], scale(STRAW, 0.7))
   const glow = [[0.85, 0.08, 0.04], [0.95, 0.62, 0.08], [0.10, 0.50, 0.45]]
-  for (let i = 0; i < 7; i++) { const x = -2.4 + i * 0.8, y = 2.2 - 0.28 * (1 - ((i - 3) / 3) ** 2); b.blob([x, y, -2.05], [0.15, 0.17], glow[i % 3], 8) }
+  b.lit(5, () => { for (let i = 0; i < 7; i++) { const x = -2.4 + i * 0.8, y = 2.2 - 0.28 * (1 - ((i - 3) / 3) ** 2); b.blob([x, y, -2.05], [0.15, 0.17], glow[i % 3], 8) } })
+  return b.done()
+}
+
+// Lump of old lava, split into blocks.
+export function lava() {
+  const b = builder(), rnd = random(9), rough = Array.from({ length: 90 }, () => 0.74 + 0.5 * rnd()), rows = [[0.7, -0.5], [0.86, -0.1], [0.8, 0.22], [0.52, 0.46], [0.02, 0.56]], S = 10
+  for (const [x, z, k] of [[0, 0, 1], [0.95, 0.35, 0.55], [-0.6, 0.8, 0.42]]) {
+    const at = (j, m) => { const a = m / S * 2 * Math.PI, w = rough[(j * 13 + m % S + k * 20 | 0) % 90], [r, y] = rows[j]; return [x + Math.cos(a) * r * w * k, y * k * (0.7 + 0.4 * w), z + Math.sin(a) * r * w * k * 0.8] }
+    for (let j = 0; j < 4; j++) for (let m = 0; m < S; m++) b.quad(at(j, m), at(j, m + 1), at(j + 1, m + 1), at(j + 1, m), scale([0.050, 0.046, 0.045], 0.7 + 0.6 * rnd()))
+  }
   return b.done()
 }
 

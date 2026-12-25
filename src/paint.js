@@ -171,6 +171,98 @@ const ART = {
   },
 }
 
+// What one travels to a place for, on a card a metre wide and a metre and a half high. The horizon lies at SEA; the wave comes on top.
+const SEA = 0.8, flow = (points, shut = false, n = 8) => {               // a smooth line through the points
+  const m = points.length, at = i => shut ? points[(i + m) % m] : points[Math.max(0, Math.min(m - 1, i))], out = []
+  for (let i = 0; i < (shut ? m : m - 1); i++) for (let j = 0; j < n; j++) { const t = j / n, [a, b, d, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; out.push([0, 1].map(k => 0.5 * (2 * b[k] + (d[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k]) * t * t + (3 * b[k] - a[k] - 3 * d[k] + e[k]) * t ** 3))) }
+  return shut ? out : [...out, points[m - 1]]
+}
+const down = (c, y0, y1, colours) => { const g = c.createLinearGradient(0, y0, 0, y1); colours.forEach((colour, i) => g.addColorStop(i / (colours.length - 1), colour)); return g }
+const band = (c, y0, y1, colours) => { c.fillStyle = down(c, y0, y1, colours); c.fillRect(0, y0, 1, y1 - y0) }
+const ground = (points, y) => [...flow(points), [points.at(-1)[0], y], [points[0][0], y]]                    // hills down to the line y
+const cloud = (c, colour, x, y, s) => { for (const [a, b, r] of [[-0.1, 0, 0.034], [-0.05, -0.018, 0.045], [0.005, -0.03, 0.055], [0.06, -0.012, 0.042], [0.105, 0.002, 0.03]]) disc(c, colour, x + a * s, y + b * s, r * s); c.fillRect(x - 0.1 * s, y - 0.002 * s, 0.205 * s, 0.034 * s) }
+function palm(c, x, y, tall, lean, dark) {
+  const top = [x + lean, y - tall], trunk = bend([x, y], top, [x + lean * 0.15, y - tall * 0.55]); trunk.forEach((p, i) => i && stroke(c, dark ? '#0b2033' : i % 2 ? '#7b5532' : '#8d6640', mix(0.026, 0.014, i / trunk.length), [trunk[i - 1], p]))
+  for (const [a, l] of [[-3.05, 0.2], [-2.6, 0.21], [-2.1, 0.17], [-1.5, 0.15], [-0.95, 0.18], [-0.45, 0.21], [0, 0.2], [0.42, 0.15], [2.75, 0.15]]) {
+    const tip = [top[0] + l * Math.cos(a), top[1] + l * Math.sin(a) * 0.62 + 0.075], rib = bend(top, tip, [top[0] + 0.6 * l * Math.cos(a), top[1] + 0.95 * l * Math.sin(a) * 0.62 - 0.05]), low = bend(tip, top, [top[0] + 0.5 * l * Math.cos(a), top[1] + 0.8 * l * Math.sin(a) * 0.62 + 0.03])
+    fill(c, dark ? '#0d2a35' : a > -1.6 ? '#2f7d3a' : '#25693a', [...rib, ...low]); stroke(c, dark ? '#16404a' : '#7fbf55', 0.004, rib)
+  }
+}
+const VIEWS = {
+  'bai-dua'(c) {
+    band(c, 0, SEA, ['#3f98c8', '#9fd3dc', '#f6e7c4']); disc(c, 'rgb(255 247 214 / .55)', 0.27, 0.36, 0.13); disc(c, '#fffbe6', 0.27, 0.36, 0.075); cloud(c, '#fdf6e6', 0.5, 0.24, 1); cloud(c, 'rgb(253 246 230 / .7)', 0.2, 0.6, 0.8)
+    fill(c, '#7fb59a', ground([[0.36, 0.81], [0.5, 0.71], [0.6, 0.65], [0.7, 0.68], [0.83, 0.6], [1, 0.63]], SEA)); fill(c, '#4f9460', ground([[0.55, 0.81], [0.7, 0.74], [0.85, 0.7], [1, 0.72]], SEA))
+    return { sea: ['#3fc0b6', '#17959a'], face: ['#8fe6cf', '#2bb3a9', '#0d7580'], hollow: '#0a5a68', lip: '#1f9fa0', foam: '#fbf8ec', shade: '#b7dcd6', wet: '#c39d68', sand: ['#ecd3a0', '#dcb878'],
+      front() {
+        palm(c, 0.99, 1.33, 0.78, -0.2); palm(c, 0.9, 1.38, 0.52, -0.16)
+        c.save(); c.translate(0.27, 1.355); c.scale(1, 0.55); disc(c, 'rgb(120 84 40 / .35)', 0.03, 0.06, 0.13); disc(c, '#6d4a25', 0, 0, 0.125); disc(c, '#a87b43', 0, -0.03, 0.118); c.restore()      // a round basket boat, bottom up
+        for (const k of [-0.075, -0.04, 0, 0.04, 0.075]) stroke(c, '#7d5529', 0.004, bend([0.27 + k * 1.2, 1.38], [0.27 + k * 0.5, 1.283], [0.27 + k * 1.15, 1.32])); for (const y of [1.31, 1.335, 1.36]) stroke(c, '#7d5529', 0.0035, bend([0.27 - 0.112, y + 0.002], [0.27 + 0.112, y + 0.002], [0.27, y + 0.05]))
+      } }
+  },
+  'cat-den'(c) {
+    const rnd = random(12)
+    band(c, 0, SEA, ['#2f6fa8', '#86bcd8', '#e6eee4'])
+    for (let i = 0; i < 46; i++) { const t = i / 45, x = 0.53 - 0.6 * t ** 1.25, y = 0.335 - 0.2 * t ** 0.62; for (const [dx, dy, colour] of [[0.012, 0.014, '#7d747c'], [-0.004, -0.012, '#b9aaa8']]) disc(c, colour, x + dx + 0.03 * t * (rnd() - 0.5), y + dy + 0.05 * t * (rnd() - 0.5), mix(0.02, 0.075, t) * mix(0.75, 1.15, rnd())) }
+    const cone = [[-0.05, 0.8], [0.12, 0.745], [0.27, 0.645], [0.39, 0.5], [0.475, 0.355], [0.52, 0.345], [0.565, 0.352], [0.66, 0.51], [0.78, 0.65], [0.92, 0.745], [1.05, 0.79]]; fill(c, '#4a5f78', ground(cone, SEA))
+    fill(c, '#33475f', [[0.52, 0.345], [0.565, 0.352], ...flow([[0.565, 0.352], [0.66, 0.51], [0.78, 0.65], [0.92, 0.745], [1.05, 0.79]]), [1.05, 0.8], [0.6, 0.8], ...flow([[0.6, 0.8], [0.56, 0.68], [0.585, 0.56], [0.535, 0.45], [0.52, 0.345]])])
+    for (const [a, b, m] of [[[0.49, 0.36], [0.3, 0.7], [0.45, 0.55]], [[0.505, 0.36], [0.44, 0.74], [0.5, 0.56]], [[0.545, 0.36], [0.76, 0.72], [0.6, 0.58]]]) stroke(c, 'rgb(20 32 48 / .4)', 0.006, bend(a, b, m)); stroke(c, '#ff8a3c', 0.012, [[0.488, 0.35], [0.553, 0.35]])
+    fill(c, '#3f8a58', ground([[0, 0.77], [0.2, 0.755], [0.45, 0.768], [0.75, 0.75], [1, 0.74]], SEA + 0.01))
+    return { sea: ['#3a86c8', '#1d5fa0'], face: ['#7fc4ea', '#2a78bd', '#123f78'], hollow: '#0d2f5c', lip: '#2168ad', foam: '#fbfbf6', shade: '#b4cde0', wet: '#19181c', sand: ['#3c393e', '#252327'],
+      front() { for (const [x, y, s] of [[0.8, 1.36, 1.1], [0.93, 1.33, 0.8], [0.16, 1.41, 0.75]]) { fill(c, '#0f0f12', flow([[-0.13, 0.03], [-0.09, -0.045], [0, -0.085], [0.08, -0.05], [0.13, 0.03], [0, 0.045]].map(([a, b]) => [x + a * s, y + b * s]), true)); fill(c, '#55525c', flow([[-0.085, -0.03], [0, -0.075], [0.05, -0.05], [-0.02, -0.03]].map(([a, b]) => [x + a * s, y + b * s]), true)) } } }
+  },
+  'dem-da-quang'(c) {
+    const rnd = random(8)
+    band(c, 0, SEA, ['#060d2b', '#0e2350', '#1d4a78']); for (let i = 0; i < 90; i++) disc(c, `rgb(226 238 255 / ${mix(0.25, 1, rnd())})`, rnd(), 0.06 + 0.66 * rnd() ** 1.3, mix(0.0015, 0.0052, rnd() ** 4))
+    const glow = c.createRadialGradient(0.68, 0.32, 0.05, 0.68, 0.32, 0.34); glow.addColorStop(0, 'rgb(170 205 255 / .55)'); glow.addColorStop(1, 'rgb(80 130 220 / 0)'); c.fillStyle = glow; c.fillRect(0, 0, 1, SEA)
+    disc(c, '#f6f3df', 0.68, 0.32, 0.105); for (const [x, y, r] of [[0.65, 0.29, 0.03], [0.705, 0.335, 0.036], [0.655, 0.36, 0.018], [0.72, 0.275, 0.014]]) disc(c, 'rgb(170 176 178 / .55)', x, y, r)
+    fill(c, '#0c2140', ground([[0, 0.7], [0.12, 0.64], [0.25, 0.69], [0.38, 0.74], [0.52, 0.8]], SEA)); for (const x of [0.62, 0.79, 0.9]) { disc(c, 'rgb(255 238 180 / .35)', x, 0.795, 0.016); disc(c, '#fff3c4', x, 0.795, 0.006) }
+    return { sea: ['#123f6c', '#0b2a52'], face: ['#37c8f0', '#0f5fa6', '#0a2650'], hollow: '#071b3d', lip: '#1580c4', foam: '#a5f3ff', shade: '#28b4ee', shine: '#35c6ff', wet: '#33405c', sand: ['#4d5468', '#343a4e'],
+      front() {
+        palm(c, 1.0, 1.4, 0.86, -0.17, true); const g = c.createRadialGradient(0.2, 1.1, 0.01, 0.2, 1.1, 0.3); g.addColorStop(0, 'rgb(255 176 84 / .75)'); g.addColorStop(1, 'rgb(255 150 60 / 0)'); c.fillStyle = g; c.fillRect(0, 0.75, 0.6, 0.75)
+        stroke(c, '#8a5a2c', 0.014, bend([0.1, 1.42], [0.2, 0.99], [0.07, 1.05])); fill(c, '#ffc566', flow([[0.2, 1.03], [0.255, 1.055], [0.265, 1.1], [0.24, 1.145], [0.2, 1.155], [0.16, 1.145], [0.135, 1.1], [0.145, 1.055]], true)); for (const k of [-0.035, 0, 0.035]) stroke(c, '#e58a34', 0.004, bend([0.2 + k * 0.4, 1.032], [0.2 + k * 0.4, 1.153], [0.2 + k * 2.4, 1.095])); stroke(c, '#d3362a', 0.008, [[0.2, 1.155], [0.2, 1.205]])
+      } }
+  },
+  'ha-long'(c) {
+    band(c, 0, SEA, ['#7fb8bf', '#d9e4cf', '#fbeecb']); disc(c, 'rgb(255 250 226 / .6)', 0.7, 0.3, 0.1); disc(c, '#fffdf0', 0.7, 0.3, 0.058)
+    const isle = (colours, x, w, h) => { const shape = [[-0.5, 0], [-0.46, -0.5], [-0.33, -0.83], [-0.14, -0.97], [0.05, -1], [0.2, -0.86], [0.31, -0.74], [0.42, -0.42], [0.5, 0]].map(([a, b]) => [x + a * w, SEA + b * h]); fill(c, down(c, SEA - h, SEA, colours), ground(shape, SEA)) }
+    for (const [x, w, h] of [[0.36, 0.24, 0.32], [0.56, 0.2, 0.24], [0.88, 0.3, 0.3]]) isle(['#8fb5ac', '#dfe5cf'], x, w, h)
+    for (const [x, w, h] of [[0.2, 0.3, 0.48], [0.97, 0.26, 0.42]]) isle(['#4f8a78', '#a9c6ae'], x, w, h)
+    isle(['#1f5a45', '#5d9077'], 0.03, 0.34, 0.62); for (const [x, y] of [[0.02, 0.36], [0.07, 0.45], [0.12, 0.58]]) stroke(c, 'rgb(232 236 214 / .5)', 0.009, bend([x, y], [x + 0.012, y + 0.15], [x + 0.022, y + 0.07]))
+    // The cock and the hen
+    for (const [x, k, s] of [[0.475, 1, 1], [0.575, -1, 0.72]]) fill(c, '#5b5c4c', flow([[-0.016, 0], [-0.012, -0.03], [-0.045, -0.05], [-0.05, -0.085], [-0.02, -0.105], [0.008, -0.13], [0.012, -0.155], [0.028, -0.16], [0.048, -0.145], [0.03, -0.135], [0.035, -0.09], [0.026, -0.05], [0.012, -0.03], [0.016, 0]].map(([a, b]) => [x + a * k * s, SEA + 0.004 + b * s]), true))
+    // A junk under brown sails
+    c.save(); c.translate(0.77, SEA + 0.012); fill(c, '#5a2f1c', flow([[-0.105, -0.034], [-0.07, 0], [0.06, 0.002], [0.1, -0.044], [0.04, -0.022], [-0.05, -0.022]], true))
+    for (const [x, w, h] of [[-0.055, 0.05, 0.11], [0.008, 0.07, 0.17], [0.066, 0.042, 0.1]]) { fill(c, '#b5562b', [...bend([x - w * 0.35, -0.03], [x + w * 0.1, -0.03 - h], [x - w * 0.62, -0.03 - h * 0.6]), ...bend([x + w * 0.1, -0.03 - h], [x + w * 0.55, -0.035], [x + w * 0.75, -0.03 - h * 0.6])]); for (const t of [0.25, 0.5, 0.75]) stroke(c, '#7a331a', 0.003, [[x - w * 0.42, -0.03 - h * t], [x + w * 0.52, -0.03 - h * t * 1.02]]) } c.restore()
+    c.fillStyle = down(c, 0.68, SEA, ['rgb(251 243 214 / 0)', 'rgb(251 243 214 / .75)']); c.fillRect(0, 0.68, 1, SEA - 0.68)
+    return { sea: ['#7fd0b0', '#2f9f86'], face: ['#a9ecc4', '#3fb795', '#12705f'], hollow: '#0d5549', lip: '#2f9f83', foam: '#fcfaee', shade: '#bfe0cb', wet: '#c7a36c', sand: ['#ecd6a6', '#d9b97c'], front() {} }
+  },
+}
+function breaker(c, { sea, face, hollow, lip, foam, shade, shine, wet, sand }) {
+  const rnd = random(21), puffs = (n, at, small, big) => { const all = span(n, t => [...at(t), mix(small, big, rnd())]); for (const [x, y, r] of all) disc(c, shade, x + 0.004, y + 0.013, r); for (const [x, y, r] of all) disc(c, foam, x, y, r) }
+  band(c, SEA, 1.3, sea); for (let i = 0; i < 26; i++) { const y = mix(SEA + 0.01, 1.0, rnd() ** 1.6), x = rnd(), l = mix(0.02, 0.09, (y - SEA) / 0.2); stroke(c, `rgb(255 255 255 / ${mix(0.12, 0.4, rnd())})`, 0.003, [[x, y], [x + l, y]]) }
+  // The face, still whole on the right, with the light coming through under its crest
+  fill(c, down(c, 0.79, 1.14, face), [...flow([[0.24, 1.15], [0.32, 0.93], [0.43, 0.82], [0.56, 0.79], [0.72, 0.835], [0.88, 0.89], [1.05, 0.925]]), [1.05, 1.15]])
+  for (let i = 0; i < 15; i++) { const x = 0.56 + i * 0.035, top = 0.815 + Math.max(0, x - 0.6) * 0.26; stroke(c, 'rgb(255 255 255 / .26)', 0.0035, bend([x + 0.09, 1.13], [x - 0.02, top + 0.02], [x - 0.035, 1.03])) }
+  // The hollow, and the lip that is thrown over it
+  fill(c, hollow, flow([[0.46, 0.93], [0.52, 0.855], [0.61, 0.85], [0.675, 0.91], [0.69, 1.0], [0.63, 1.085], [0.53, 1.1], [0.46, 1.03]], true)); for (const k of [0.022, 0.05, 0.08]) stroke(c, lip, 0.005, flow([[0.675 - k, 1.0], [0.66 - k, 0.93 + k * 0.4], [0.6 - k * 0.6, 0.87 + k * 0.7], [0.53, 0.875 + k * 0.8], [0.485 + k * 0.4, 0.94 + k * 0.4]]))
+  fill(c, down(c, 0.74, 1, [face[0], lip, lip]), [...flow([[0.2, 1.03], [0.3, 0.86], [0.42, 0.765], [0.55, 0.735], [0.67, 0.785], [0.745, 0.88], [0.765, 0.985]]), ...flow([[0.765, 0.985], [0.7, 0.91], [0.63, 0.855], [0.54, 0.86], [0.47, 0.93], [0.45, 1.03]])])
+  if (shine) { c.shadowColor = shine; c.shadowBlur = c.canvas.width * 0.07 }
+  puffs(20, t => { const [x, y] = flow([[0.5, 0.742], [0.6, 0.752], [0.69, 0.808], [0.748, 0.89], [0.768, 0.99]], false, 5)[Math.round(t * 20)]; return [x + 0.012 * (rnd() - 0.5), y + 0.012 * (rnd() - 0.5)] }, 0.006, 0.02)
+  puffs(16, t => [mix(0.66, 0.86, t), 1.1 - 0.075 * Math.sin(Math.PI * t) * rnd()], 0.016, 0.036)
+  puffs(34, t => [mix(-0.04, 0.43, t), 1.1 - (0.16 * Math.sin(Math.PI * Math.min(1, t * 0.62 + 0.36)) + 0.03) * rnd()], 0.028, 0.056); c.shadowBlur = 0
+  for (let i = 0; i < 16; i++) { const y = mix(1.15, 1.245, rnd()), x = rnd(); stroke(c, `rgb(255 255 255 / ${mix(0.2, 0.5, rnd())})`, 0.004, [[x, y], [x + mix(0.04, 0.13, rnd()), y]]) }
+  // The beach
+  const edge = by => flow([[-0.05, 1.27], [0.15, 1.245], [0.35, 1.262], [0.55, 1.235], [0.78, 1.225], [1.05, 1.2]].map(([x, y]) => [x, y + by])), shut = [[1.05, 1.55], [-0.05, 1.55]]
+  fill(c, foam, [...edge(0), ...shut]); fill(c, wet, [...edge(0.024), ...shut]); fill(c, down(c, 1.27, 1.5, sand), [...edge(0.062), ...shut])
+}
+// A postcard, pegged to a line by its upper edge.
+export function postcard({ id }, canvas) {
+  const c = canvas.getContext('2d'), k = canvas.width; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 1, 1.5); c.lineJoin = c.lineCap = 'round'
+  c.fillStyle = '#f7f1e0'; c.fillRect(0, 0.05, 1, 1.45); c.save(); c.beginPath(); c.rect(0.05, 0.1, 0.9, 1.35); c.clip()
+  const view = VIEWS[id](c); breaker(c, view); view.front(); c.restore()
+  for (const x of [0.2, 0.8]) { fill(c, '#8a6232', [[x - 0.028, 0], [x + 0.028, 0], [x + 0.022, 0.135], [x - 0.022, 0.135]]); fill(c, '#d2a868', [[x - 0.02, 0], [x + 0.012, 0], [x + 0.01, 0.128], [x - 0.016, 0.128]]) }
+}
+
 // Draws one side in a box of w by h pixels at (0, y), stretched to the board's length and EDGE either way.
 function sheet(c, board, deck, y, w, h) {
   c.save(); c.beginPath(); c.rect(0, y, w, h); c.clip(); c.translate(w / 2, y + h / 2); c.scale(w / 2 / board.shape.half, h / 2 / EDGE); c.lineJoin = c.lineCap = 'round'

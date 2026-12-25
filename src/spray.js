@@ -92,7 +92,7 @@ void main() {
   vec3 T = sunThrough(aPlace.xyz); float mu = max(dot(view, uSunDir), 0.);
   vec3 sky = skyAt(vec3(.2, .8, .2), 6.);
   float a = smoothstep(0., .08, t) * pow(1. - t, mist > .5 ? 1.3 : .7) * mix(.95, .30, mist) * smoothstep(.35, 1.3, dist);
-  vLight = vec4(haze(sky * .85 + uSunColor * T * (.16 + .9 * pow(mu, 9.)), aPlace.xyz - uCam, dist), a);
+  vLight = vec4(haze(sky * .85 + uSunColor * T * (.16 + .9 * pow(mu, 9.)) + uGlow * mix(1.1, .35, mist) * (1. - t) * (1. - t), aPlace.xyz - uCam, dist), a);
   gl_Position = uViewProj * vec4(p, 1.); vDepth = gl_Position.w;
 }`
 const FRAGMENT = /* glsl */`

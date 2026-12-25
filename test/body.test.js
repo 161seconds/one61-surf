@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeSwell } from '../src/wave.js'
+import { depthAt, makeSwell } from '../src/wave.js'
 import { newRide, step } from '../src/ride.js'
 import { pilot } from '../src/pilot.js'
 import { BIND, BONES, J, bodyMesh, boneMatrices } from '../src/body.js'
@@ -8,6 +8,8 @@ import { boardMesh, outline, widthAt } from '../src/board.js'
 import { BOARDS } from '../src/gear.js'
 import { createPose } from '../src/pose.js'
 import { waterAt } from '../src/camera.js'
+import { landHeight } from '../src/beach.js'
+import { SCENES } from '../src/scenes.js'
 
 const DT = 1 / 120
 const at = (joints, i) => [joints[i * 3], joints[i * 3 + 1], joints[i * 3 + 2]]
@@ -131,4 +133,16 @@ test('after a fall the body tumbles as a ragdoll, holds together and comes back 
   }
   const chest = at(joints, J.chest), depth = waterAt(w, chest[0], chest[2], r.waveX) - chest[1]
   assert.ok(depth < 0.6 && depth > -0.7, `chest is ${depth.toFixed(2)} m under water`)
+})
+
+// On a gentle seabed the wave breaks so near the beach that the white water carries people out of the sea.
+for (const { id, sea } of SCENES) test(`whoever rides straight for the beach is washed up on the sand, not into it: ${id}`, () => {
+  const w = makeSwell(sea), r = newRide(w), pose = createPose(), ground = (x, z) => z > 0 ? landHeight(x, z) : -depthAt(-z, sea); let deepest = -Infinity, before = null
+  for (let i = 0; i < 30 / DT && !(r.fallT > 6); i++) {
+    step(r, { steer: 1, pump: 0, stall: 0, jump: 0 }, DT); if (i % 2 === 0) continue
+    before = at(pose.joints, J.chest); pose.update(r, DT * 2); if (r.state !== 'fall') continue
+    for (const [x, y, z] of [...Array.from({ length: pose.joints.length / 3 }, (_, k) => at(pose.joints, k)), pose.board.pos]) deepest = Math.max(deepest, ground(x, z) - y)
+  }
+  const chest = at(pose.joints, J.chest); assert.equal(r.state, 'fall'); assert.ok(deepest < 0, `${deepest.toFixed(2)} m under the sand`)
+  assert.ok(dist(chest, before) / (DT * 2) < 0.5, 'still sliding after six seconds'); assert.ok(chest[2] < 7, `carried ${chest[2].toFixed(1)} m up the dry sand`)
 })

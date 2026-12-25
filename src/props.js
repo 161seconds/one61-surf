@@ -4,16 +4,18 @@ import { Program, mesh, target, texture } from './gl.js'
 import { landHeight } from './beach.js'
 import { waterAt } from './camera.js'
 import { noise, random } from './math.js'
-import { basket, boards, bush, fisher, gull, hut, palm, parasol, person } from './models.js'
-import { BAY_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
+import { SCENES } from './scenes.js'
+import { LANTERN, basket, boards, bush, cage, fisher, gull, house, hut, junk, lamp, lava, palm, parasol, person, sampan } from './models.js'
+import { BAY_GLSL, LAMPS, LAMP_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
 
 const wrap = x => ((x % WORLD) + WORLD) % WORLD
 const apart = (a, b) => { const d = Math.abs(a.x - b.x); return Math.hypot(Math.min(d, WORLD - d), a.z - b.z) }
 
-export function layout(seed = 19) {
+// Where everything stands in a place. The beach is laid out the same way everywhere; a place may have lava rocks, boats and lanterns of its own.
+export function layout(place = SCENES[0], seed = 19) {
   const rnd = random(seed), any = (a, b) => a + (b - a) * rnd()
-  const all = { hut: [], parasol: [], boards: [], basket: [], hat: [], swimmer: [], local: [], palm: [], bush: [], boat: [] }
-  const put = (kind, x, z, turn = 0, size = 1, roll = 0, lift = 0) => { x = wrap(x); all[kind].push({ x, y: (z > 0 ? landHeight(x, z) : 0) + lift, z, turn, size, roll }) }
+  const all = { hut: [], parasol: [], boards: [], basket: [], hat: [], swimmer: [], local: [], palm: [], bush: [], boat: [], junk: [], house: [], cabin: [], cage: [], sampan: [], lava: [], lamp: [], squid: [] }
+  const put = (kind, x, z, turn = 0, size = 1, roll = 0, lift = 0) => { x = wrap(x); all[kind].push({ x, y: (z > 0 ? landHeight(x, z, place) : 0) + lift, z, turn, size, roll }) }
 
   // Three lively spots: a surf shack, the fishermen's landing, a row of parasols.
   put('hut', 150, 33, 0.1, 1.15); put('hut', 163, 36, -0.15, 1); put('boards', 143, 26, 0.2); put('boards', 171, 28, -0.3)
@@ -33,7 +35,18 @@ export function layout(seed = 19) {
     if ((i < 64 || rnd() < grove * 1.6 - 0.45) && free({ x, z }, 1.8)) put('palm', x, z, any(0, 6.3), any(1.05, 1.75), any(-0.05, 0.05), -0.1)
   }
   for (let i = 0; i < 900 && all.bush.length < 170; i++) { const x = rnd() * WORLD, z = any(29, 66); if (free({ x, z }, 0.9)) put('bush', x, z, any(0, 6.3), any(0.8, 2.1)) }
+  for (let i = 0; i < (place.lava ?? 0); i++) for (let k = 0, x0 = (i + any(0.2, 0.8)) / place.lava * WORLD; k < 6; k++) {
+    const p = { x: wrap(x0 + any(-7, 7)), z: any(1, 13) }; if (['hut', 'parasol', 'boards', 'basket', 'hat', 'swimmer', 'local'].every(kind => all[kind].every(o => apart(p, o) > 3.2))) put('lava', p.x, p.z, any(0, 6.3), any(0.5, 1.5), any(-0.2, 0.2), -0.12)
+  }
+  if (place.things) { all.boat = []; for (const p of place.things) put(...p) }
+  Object.values(all).forEach((list, k) => list.forEach((p, i) => { p.seed = (i * 0.618 + k * 0.37) % 1 }))
   return all
+}
+
+// Where the lanterns hang, under the eaves of the huts and on poles.
+export function lights({ hut, lamp }) {
+  const at = ([x, y, z], p) => ({ x: p.x + p.size * (x * Math.cos(p.turn) - z * Math.sin(p.turn)), y: p.y + p.size * y, z: p.z + p.size * (x * Math.sin(p.turn) + z * Math.cos(p.turn)) })
+  return [...hut.map(p => at([0, 1.95, -2.2], p)), ...lamp.map(p => at(LANTERN, p))]
 }
 
 const PLACE = /* glsl */`
@@ -52,14 +65,16 @@ vec3 local() {
   return p + (1. - uFlap) * sway * sway * aMore.x * gust * vec3(-.22, -.05, -.38);   // the land breeze leans everything out to sea
 }`
 
-const VERTEX = BAY_GLSL + PLACE + /* glsl */`
-uniform mat4 uViewProj; out vec3 vPos, vNormal; out vec4 vTint; out float vShade; out vec2 vLeaf;
+const VERTEX = BAY_GLSL + PLACE + LAMP_GLSL + /* glsl */`
+uniform mat4 uViewProj; uniform float uPixel; out vec3 vPos, vNormal, vWarm; out vec4 vTint; out float vShade; out vec2 vLeaf;
 void main() {
   vec3 p = local(); vPos = bay(aPlace.xyz) + p; vNormal = turned(aNormal); vTint = vec4(aTint.rgb * mix(.86, 1.14, fract(aMore.w * 7.7)), aTint.a);
+  vWarm = lampLight(aPlace.xyz + p, vNormal); if (aTint.a > .2) vWarm = max(vWarm, lampLight(aPlace.xyz + p, -vNormal));
+  if (aLeaf.x < 0. && uLamp.x > 0.) vPos += vNormal * distance(vPos, uCam) * uPixel;       // a lamp never gets too small to see
   vLeaf = aLeaf; vShade = smoothstep(-.4, 2.2, p.y); gl_Position = uViewProj * vec4(vPos, 1.);
 }`
 const FRAGMENT = SKY_GLSL + /* glsl */`
-in vec3 vPos, vNormal; in vec4 vTint; in float vShade; in vec2 vLeaf; out vec4 color; uniform vec3 uCam; uniform float uFlap;
+in vec3 vPos, vNormal, vWarm; in vec4 vTint; in float vShade; in vec2 vLeaf; out vec4 color; uniform vec3 uCam, uLamp; uniform float uFlap;
 void main() {
   vec3 tint = vTint.rgb;
   if (vLeaf.x > .5) {     // a palm frond: keep the leaflets, drop the gaps between them; finer than a pixel they become a narrower strip
@@ -70,8 +85,9 @@ void main() {
   vec3 to = vPos - uCam, N = normalize(vNormal); float dist = length(to); if (dot(N, to) > 0.) N = -N;
   float leaf = smoothstep(.27, .5, vTint.a) * (1. - uFlap), d = dot(N, uSunDir);
   vec3 sky = skyAt(normalize(vec3(N.x, max(N.y, 0.) + .15, N.z)), 6.5), ground = uSunColor * vec3(.10, .085, .06) * max(uSunDir.y, .1) + sky * .15;
-  vec3 light = uSunColor / PI * (max(d, 0.) * mix(1., .8, leaf) + leaf * (.05 + vec3(.38, .52, .12) * max(-d, 0.))) + mix(ground, sky, .5 + .5 * N.y) * mix(.62, 1., vShade);
+  vec3 light = uSunColor / PI * (max(d, 0.) * mix(1., .8, leaf) + leaf * (.05 + vec3(.38, .52, .12) * max(-d, 0.))) + mix(ground, sky, .5 + .5 * N.y) * mix(.62, 1., vShade) + vWarm;
   vec3 V = -to / dist, H = normalize(V + uSunDir); light += uSunColor * leaf * .035 * pow(abs(dot(N, H)), 22.);
+  if (vLeaf.x < -.5 && uLamp.x > 0.) light = vec3(vLeaf.y * (.45 + .55 * max(0., dot(N, V))));          // it shines by itself
   color = vec4(haze(tint * light, to, dist), 1.);
 }`
 // Shadows on the sand: every model squashed along the sunlight into a map of the beach seen from above.
@@ -88,31 +104,43 @@ void main() {
   gl_Position = vec4((at.x + uShift) / ${WORLD / 2}. - 1., (at.y + ${-SHADE.z0}.) / ${SHADE.depth / 2}. - 1., 0., 1.);
 }`
 
-const WIDE = 8                    // numbers per instance: x, y, z, turn, size, pitch, roll, seed
+const CLOSE = 75                  // metres from which a palm is drawn with fewer leaves
+// What there is to draw: the list in layout(), its model, and how it is drawn. The beach has gulls over it as well, which are not laid out.
+const KINDS = [
+  ['palm', () => palm(true), { far: CLOSE }], ['palm', () => palm(false), { near: CLOSE }], ['bush', bush], ['parasol', parasol], ['hut', hut], ['boards', boards],
+  ['basket', basket], ['hat', () => person(0)], ['swimmer', () => person(1)], ['local', () => person(2)], ['boat', fisher, { afloat: true }], ['junk', junk, { afloat: true }],
+  ['house', () => house(0), { afloat: true }], ['cabin', () => house(1), { afloat: true }], ['cage', cage, { afloat: true }], ['sampan', sampan, { afloat: true }], ['lava', lava], ['lamp', lamp], ['squid', () => fisher(true), { afloat: true }], ['gull', gull, { flap: 1 }],
+]
+export const ROOM = 256           // as many of one kind as there may be
 export function createProps(gl) {
   const draw = new Program(gl, 'props', VERTEX, FRAGMENT), cast = new Program(gl, 'props shadow', CAST, 'in float vDim; out vec4 color; void main() { color = vec4(vDim); }')
-  const all = layout(), GULLS = 9
-  Object.values(all).forEach((list, k) => list.forEach((p, i) => { p.seed = (i * 0.618 + k * 0.37) % 1 }))
-  const kind = (model, list, { near = 0, far = 1e9, flap = 0 } = {}) => {
-    const room = Math.max(1, list.length), data = new Float32Array(room * WIDE), place = new Float32Array(room * 4), more = new Float32Array(room * 4)
+  const gulls = Array.from({ length: 9 }, (_, i) => ({ x: 0, y: 0, z: 0, turn: 0, size: 1.25, roll: 0, pitch: 0, seed: i * 0.618 % 1 }))
+  const kind = (name, model, { near = 0, far = 1e9, flap = 0, afloat = false } = {}) => {
+    const place = new Float32Array(ROOM * 4), more = new Float32Array(ROOM * 4)
     const m = mesh(gl, { pos: [0, 3, model.pos], nrm: [1, 3, model.nrm], tint: [2, 4, model.col, { normalized: true }], place: [3, 4, place, { divisor: 1 }], more: [4, 4, more, { divisor: 1 }], ...(model.leaf && { leaf: [5, 2, model.leaf] }) }, null, { dynamic: ['place', 'more'] })
-    return { list, near, far, flap, m, data, place, more, n: 0 }
+    return { name, list: [], near, far, flap, afloat, m, place, more, n: 0 }
   }
-  const CLOSE = 75, gulls = Array.from({ length: GULLS }, (_, i) => ({ x: 0, y: 0, z: 0, turn: 0, size: 1.25, roll: 0, pitch: 0, seed: i * 0.618 % 1 }))
-  const kinds = [
-    kind(palm(true), all.palm, { far: CLOSE }), kind(palm(false), all.palm, { near: CLOSE }), kind(bush(), all.bush), kind(parasol(), all.parasol), kind(hut(), all.hut), kind(boards(), all.boards),
-    kind(basket(), all.basket), kind(person(0), all.hat), kind(person(1), all.swimmer), kind(person(2), all.local), kind(fisher(), all.boat), kind(gull(), gulls, { flap: 1 }),
-  ]
+  const made = []; let kinds = [], burning = []            // every kind that was ever needed, and those of this place; its lanterns
   const shade = texture(gl, SHADE.w, SHADE.h, 'r8', { wrap: 'repeatX', mips: true }), fb = target(gl, [shade])
   const put = (k, p, x) => { const o = k.n++ * 4; k.place[o] = x; k.place[o + 1] = p.y; k.place[o + 2] = p.z; k.place[o + 3] = p.turn; k.more[o] = p.size; k.more[o + 1] = p.pitch || 0; k.more[o + 2] = p.roll || 0; k.more[o + 3] = p.seed }
   const send = k => { k.m.update('place', k.place.subarray(0, k.n * 4)); k.m.update('more', k.more.subarray(0, k.n * 4)) }
   return {
     programs: [draw, cast], uniforms: { uShade: shade },
+    // The first visit to a place builds the models it needs.
+    enter(place) {
+      const all = layout(place); burning = place.look.uLamp[0] > 0 ? lights(all) : []; all.gull = burning.length ? [] : gulls          // gulls sleep at night
+      kinds = KINDS.flatMap(([name, model, how], i) => all[name].length ? [Object.assign(made[i] ??= kind(name, model(), how), { list: all[name] })] : [])
+    },
+    // The lanterns nearest to x, three numbers each.
+    lamps(x, origin) {
+      const near = burning.map(l => { const at = l.x + WORLD * Math.round((x - l.x) / WORLD); return [at - origin, l.y, l.z, Math.abs(at - x)] }).sort((a, b) => a[3] - b[3])
+      return Array.from({ length: LAMPS }, (_, i) => near[i]?.slice(0, 3) ?? [0, -1e4, 0]).flat()
+    },
     // Run again whenever the sun moves.
     castShadows(sunDir) {
       fb.bind(); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.MIN); gl.disable(gl.CULL_FACE); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT)
       for (const k of kinds) {
-        if (k.flap || k.list === all.boat || k.near) continue
+        if (k.flap || k.afloat || k.near) continue
         k.n = 0; for (const p of k.list) put(k, p, p.x)
         send(k)
         for (const shift of [-WORLD, 0, WORLD]) { cast.use({ uSunDir: sunDir, uShift: shift, uTime: 0, uFlap: 0 }); k.m.draw(k.n) }
@@ -120,15 +148,16 @@ export function createProps(gl) {
       gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); shade.mipmap()
     },
     // view: the frame's eye and look direction in world space; origin: where the frame's x starts.
-    draw(frame, { w, eye, at, waveX, time }, origin) {
+    // flock: where the gulls circle; without it they fly along with the main crest.
+    draw(frame, { w, eye, at, waveX, flock, time }, origin) {
       const dx = at[0] - eye[0], dz = at[2] - eye[2], l = Math.hypot(dx, dz) || 1
-      for (const b of all.boat) {
+      for (const b of kinds.flatMap(k => k.afloat ? k.list : [])) {
         const y = (x, z) => waterAt(w, x, z, waveX), c = Math.cos(b.turn), s = Math.sin(b.turn), mid = y(b.x, b.z)
         b.pitch = Math.atan2(y(b.x + c * 3, b.z + s * 3) - mid, 3) * 0.7; b.roll = Math.atan2(y(b.x - s * 2, b.z + c * 2) - mid, 2) * 0.5 + 0.04 * Math.sin(time * 1.1 + b.seed * 9); b.y = mid - 0.05
       }
       gulls.forEach((g, i) => {
-        const a = time * (0.10 + 0.012 * i) + i * 2.4, k = 30 + 4 * i, ox = waveX + 95 + i * 9 + k * Math.sin(a), oz = -34 + 0.7 * k * Math.sin(a * 0.73 + i)
-        const vx = w.V + k * (0.10 + 0.012 * i) * Math.cos(a), vz = 0.51 * k * (0.10 + 0.012 * i) * Math.cos(a * 0.73 + i)
+        const a = time * (0.10 + 0.012 * i) + i * 2.4, k = 30 + 4 * i, ox = (flock ?? waveX + 95) + i * 9 + k * Math.sin(a), oz = -34 + 0.7 * k * Math.sin(a * 0.73 + i)
+        const vx = (flock === undefined ? w.V : 0) + k * (0.10 + 0.012 * i) * Math.cos(a), vz = 0.51 * k * (0.10 + 0.012 * i) * Math.cos(a * 0.73 + i)
         g.x = ox; g.z = oz; g.y = 8.5 + i * 0.9 + 2.5 * Math.sin(time * 0.21 + i * 1.9); g.turn = Math.atan2(vz, vx); g.roll = 0.35 * Math.sin(a * 0.73 + i); g.pitch = 0.1 * Math.cos(time * 0.21 + i * 1.9)
       })
       for (const k of kinds) {

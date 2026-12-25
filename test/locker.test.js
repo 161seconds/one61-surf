@@ -7,7 +7,7 @@ const rich = (coins, more = {}) => memory(JSON.stringify({ coins, owned: [], wea
 
 test('a new player has no coins and wears what is free', () => {
   const l = createLocker(memory()); assert.equal(l.coins, 0); assert.equal(l.front, false)
-  assert.equal(l.wearing.board.id, 'mat-thuyen'); assert.equal(l.wearing.outfit.id, 'co-do'); assert.deepEqual(l.wearing.extras, []); assert.ok(l.has('board', 'mat-thuyen') && !l.has('board', 'la-chuoi') && !l.has('extra', 'non-la'))
+  assert.equal(l.wearing.board.id, 'mat-thuyen'); assert.equal(l.wearing.outfit.id, 'co-do'); assert.equal(l.wearing.scene.id, 'bai-dua'); assert.deepEqual(l.wearing.extras, []); assert.ok(l.has('board', 'mat-thuyen') && !l.has('board', 'la-chuoi') && !l.has('extra', 'non-la'))
 })
 test('a hundred points from tricks make one coin, what is left over makes none', () => {
   const store = memory(), l = createLocker(store)
@@ -31,6 +31,11 @@ test('nothing is paid for twice, and what does not exist cannot be bought', () =
 test('only what is owned can be worn', () => {
   const store = rich(300), l = createLocker(store); assert.equal(l.wear('board', 'rong-ly'), false); assert.equal(l.wearing.board.id, 'mat-thuyen')
   l.buy('board', 'la-chuoi'); assert.equal(l.wear('board', 'mat-thuyen'), true); assert.equal(createLocker(store).wearing.board.id, 'mat-thuyen'); assert.equal(l.wear('board', 'la-chuoi'), true); assert.equal(l.coins, 100)
+})
+test('a place is bought once, is where the next visit begins, and going back costs nothing', () => {
+  const store = rich(700), l = createLocker(store); assert.equal(l.wear('scene', 'cat-den'), false); assert.equal(l.buy('scene', 'cat-den'), true); assert.equal(l.coins, 100); assert.equal(createLocker(store).wearing.scene.id, 'cat-den'); assert.equal(l.wearing.board.id, 'mat-thuyen')
+  assert.equal(l.buy('scene', 'cat-den'), false); assert.equal(l.wear('scene', 'bai-dua'), true); assert.equal(createLocker(store).wearing.scene.id, 'bai-dua'); assert.equal(l.coins, 100); assert.ok(l.has('scene', 'cat-den'))
+  assert.equal(createLocker(rich(0, { wear: { scene: 'ha-long' } })).wearing.scene.id, 'bai-dua', 'never paid for')
 })
 const names = l => l.wearing.extras.map(a => a.id)
 test('several extras are worn at once, and each comes off without the others', () => {

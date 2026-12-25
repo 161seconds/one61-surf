@@ -59,7 +59,8 @@ export function makeSwell(params = {}) {
   const r0 = H[n - 1] / (BREAK_RATIO * h[n - 1]), width = Math.sqrt(4 * breakDepth ** 3 / (3 * breakHeight))
   for (let i = 0; i < n; i++) {
     const s = i * LUT_STEP, broken = s < breakS
-    const steep = broken ? 1 : clamp((H[i] / (BREAK_RATIO * h[i]) - r0) / (1 - r0), 0, 1)
+    // Broken water leans forward, and stands up straight again before it reaches the beach.
+    const steep = broken ? smooth(0, 16, s) : clamp((H[i] / (BREAK_RATIO * h[i]) - r0) / (1 - r0), 0, 1)
     const ws = broken ? width : Math.sqrt(4 * h[i] ** 3 / (3 * H[i]))      // width of a solitary wave
     const bore = Math.min(0.6 * breakHeight, 0.5 * h[i] + 0.35) * (1 - Math.exp(-s / 3))
     lut.set([X[i], sin[i], cos[i], h[i]], i * 4)

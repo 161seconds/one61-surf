@@ -1,8 +1,9 @@
 // Turns the state of the ride into a body on a board: feet planted, hips balanced against the forces of the turn, arms
 // reaching for balance or for the wall of the wave. After a fall the same joints become a ragdoll.
 import { BIND, J, LENGTH } from './body.js'
+import { landHeight } from './beach.js'
 import { waterAt } from './camera.js'
-import { contact, crestFrame } from './wave.js'
+import { contact, crestFrame, depthAt } from './wave.js'
 import { add, clamp, cross, dot, ease, len, lerp3, norm, scale, smooth, sub } from './math.js'
 
 const COUNT = BIND.length / 3, UP = [0, 1, 0]
@@ -125,8 +126,8 @@ export function createPose() {
     }
     const { p, v, old, n, ties, keep } = doll, STEPS = 3, h = dt / STEPS, [sin, cos] = crestFrame(w, -p[J.chest * 3 + 2])
     doll.t += dt
-    const wet = new Float64Array(n)
-    for (let i = 0; i < n; i++) wet[i] = waterAt(w, p[i * 3], p[i * 3 + 2], r.waveX) - p[i * 3 + 1]
+    const wet = new Float64Array(n), sand = new Float64Array(n)
+    for (let i = 0; i < n; i++) { const x = p[i * 3], z = p[i * 3 + 2], ashore = z > 0; wet[i] = ashore ? -1 : waterAt(w, x, z, r.waveX) - p[i * 3 + 1]; sand[i] = (ashore ? landHeight(x, z) : -depthAt(-z, w.sea)) + 0.08 }
     // The roller drags everything towards the beach at first, then passes by.
     const rush = 5.5 * Math.exp(-doll.t / 1.3)
     for (let s = 0; s < STEPS; s++) {
@@ -144,6 +145,8 @@ export function createPose() {
         for (const [a, b, l] of keep) tieUp(p, a * 3, b * 3, l, true)
         tieUp(p, J.anL * 3, (COUNT + 1) * 3, 2.2, null)                    // leash
       }
+      // Whoever is thrown onto the beach ploughs through the sand for a few metres and stays there.
+      for (let i = 0; i < n; i++) { const o = i * 3; if (p[o + 1] < sand[i] + 0.25) { p[o + 1] = Math.max(p[o + 1], sand[i]); for (const k of [o, o + 2]) p[k] += (old[k] - p[k]) * ease(h, 0.15) } }
       for (let i = 0; i < n * 3; i++) v[i] = clamp((p[i] - old[i]) / h, -14, 14)
     }
     joints.set(p.subarray(0, COUNT * 3))
