@@ -5,16 +5,18 @@ import { landHeight } from './beach.js'
 import { waterAt } from './camera.js'
 import { noise, random } from './math.js'
 import { SCENES } from './scenes.js'
-import { LANTERN, basket, boards, bush, cage, dolphin, fisher, gull, house, hut, junk, lamp, lava, palm, parasol, person, sampan, shell } from './models.js'
+import { LANTERN, basket, boards, buffalo, bush, cage, dolphin, fisher, floe, gull, house, hut, igloo, junk, kite, lamp, lava, light, palm, parasol, penguin, person, rick, sampan, shell, shophouse, stilt } from './models.js'
+import { stones } from './rocks.js'
 import { BAY_GLSL, LAMPS, LAMP_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
 
 const wrap = x => ((x % WORLD) + WORLD) % WORLD
 const apart = (a, b) => { const d = Math.abs(a.x - b.x); return Math.hypot(Math.min(d, WORLD - d), a.z - b.z) }
 
-// Where everything stands in a place. The beach is laid out the same way everywhere; a place may have lava rocks, boats and lanterns of its own.
+// Where everything stands in a place. The beach is laid out the same way everywhere; a place may add things of its own and leave some out.
 export function layout(place = SCENES[0], seed = 19) {
   const rnd = random(seed), any = (a, b) => a + (b - a) * rnd()
-  const all = { hut: [], parasol: [], boards: [], basket: [], hat: [], swimmer: [], local: [], palm: [], bush: [], boat: [], junk: [], house: [], cabin: [], cage: [], sampan: [], lava: [], lamp: [], squid: [] }
+  const all = { hut: [], parasol: [], boards: [], basket: [], hat: [], swimmer: [], local: [], palm: [], bush: [], boat: [], junk: [], house: [], cabin: [], cage: [], sampan: [], lava: [], lamp: [], squid: [],
+    kite: [], rick: [], buffalo: [], stilt: [], shophouse: [], light: [], festive: [], igloo: [], penguin: [], floe: [], crew: [] }
   const put = (kind, x, z, turn = 0, size = 1, roll = 0, lift = 0) => { x = wrap(x); all[kind].push({ x, y: (z > 0 ? landHeight(x, z, place) : 0) + lift, z, turn, size, roll }) }
 
   // Three lively spots: a surf shack, the fishermen's landing, a row of parasols.
@@ -39,6 +41,8 @@ export function layout(place = SCENES[0], seed = 19) {
     const p = { x: wrap(x0 + any(-7, 7)), z: any(1, 13) }; if (['hut', 'parasol', 'boards', 'basket', 'hat', 'swimmer', 'local'].every(kind => all[kind].every(o => apart(p, o) > 3.2))) put('lava', p.x, p.z, any(0, 6.3), any(0.5, 1.5), any(-0.2, 0.2), -0.12)
   }
   if (place.things) { all.boat = []; for (const p of place.things) put(...p) }
+  for (const kind of place.without ?? []) all[kind] = []
+  const rocks = stones(place); for (const kind of ['floe', 'crew']) all[kind] = all[kind].filter(p => rocks.every(s => apart(p, s) > s.width * 1.3 + 9.5))          // what drifts has drifted round the icebergs
   Object.values(all).forEach((list, k) => list.forEach((p, i) => { p.seed = (i * 0.618 + k * 0.37) % 1 }))
   return all
 }
@@ -110,12 +114,14 @@ void main() {
 
 const CLOSE = 75                  // metres from which a palm is drawn with fewer leaves
 // What there is to draw: the list in layout(), its model, and how it is drawn. The beach has gulls over it as well, which are not laid out.
-// Loose things are nowhere in particular: every picture says where they are.
+// Loose things are nowhere in particular: every picture says where they are. odd: this model is for every other one of them.
 const KINDS = [
   ['palm', () => palm(true), { far: CLOSE }], ['palm', () => palm(false), { near: CLOSE }], ['bush', bush], ['parasol', parasol], ['hut', hut], ['boards', boards],
   ['basket', basket], ['hat', () => person(0)], ['swimmer', () => person(1)], ['local', () => person(2)], ['boat', fisher, { afloat: true }], ['junk', junk, { afloat: true }],
-  ['house', () => house(0), { afloat: true }], ['cabin', () => house(1), { afloat: true }], ['cage', cage, { afloat: true }], ['sampan', sampan, { afloat: true }], ['lava', lava], ['lamp', lamp], ['squid', () => fisher(true), { afloat: true }], ['gull', gull, { flap: 1 }],
+  ['house', () => house(0), { afloat: true }], ['cabin', () => house(1), { afloat: true }], ['cage', cage, { afloat: true }], ['sampan', () => sampan(), { afloat: true }], ['lava', lava], ['lamp', lamp], ['squid', () => fisher(true), { afloat: true }], ['gull', gull, { flap: 1 }],
   ['shell', shell, { loose: true }], ['dolphin', dolphin, { loose: true, flap: 1 }],
+  ['kite', kite, { afloat: true }], ['rick', rick], ['buffalo', buffalo], ['stilt', stilt], ['shophouse', () => shophouse(0), { odd: 0 }], ['shophouse', () => shophouse(1), { odd: 1 }], ['light', light, { afloat: true }], ['festive', () => sampan(true), { afloat: true }],
+  ['igloo', igloo], ['penguin', penguin], ['floe', floe, { afloat: true }], ['crew', () => floe(true), { afloat: true }],
 ]
 export const ROOM = 256           // as many of one kind as there may be
 export function createProps(gl) {
@@ -135,7 +141,7 @@ export function createProps(gl) {
     // The first visit to a place builds the models it needs.
     enter(place) {
       const all = layout(place); burning = place.look.uLamp[0] > 0 ? lights(all) : []; all.gull = burning.length ? [] : gulls          // gulls sleep at night
-      kinds = KINDS.flatMap(([name, model, how], i) => all[name]?.length || how?.loose ? [Object.assign(made[i] ??= kind(name, model(), how), { list: all[name] ?? [] })] : [])
+      kinds = KINDS.flatMap(([name, model, how], i) => all[name]?.length || how?.loose ? [Object.assign(made[i] ??= kind(name, model(), how), { list: (all[name] ?? []).filter((_, n) => how?.odd === undefined || n % 2 === how.odd) })] : [])
     },
     // The lanterns nearest to x, three numbers each.
     lamps(x, origin) {
@@ -157,7 +163,7 @@ export function createProps(gl) {
     // flock: where the gulls circle; without it they fly along with the main crest. loose: lists of loose things by name.
     draw(frame, { w, eye, at, waveX, flock, time, loose }, origin) {
       const dx = at[0] - eye[0], dz = at[2] - eye[2], l = Math.hypot(dx, dz) || 1
-      for (const b of kinds.flatMap(k => k.afloat ? k.list : [])) {
+      for (const b of kinds.flatMap(k => k.afloat ? k.list : [])) if (b.z < 0) {
         const y = (x, z) => waterAt(w, x, z, waveX), c = Math.cos(b.turn), s = Math.sin(b.turn), mid = y(b.x, b.z)
         b.pitch = Math.atan2(y(b.x + c * 3, b.z + s * 3) - mid, 3) * 0.7; b.roll = Math.atan2(y(b.x - s * 2, b.z + c * 2) - mid, 2) * 0.5 + 0.04 * Math.sin(time * 1.1 + b.seed * 9); b.y = mid - 0.05
       }

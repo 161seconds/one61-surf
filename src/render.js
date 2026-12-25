@@ -24,7 +24,7 @@ export function createRenderer(canvas, wearing) {
   let place = null
   const settle = next => { if (next !== place) { place = next; rocks.enter(place); beach.enter(place); props.enter(place) } }
   // The place one starts in is built while the card compiles the programs.
-  const start = wearing?.scene; sky.sew(start ? start.light(start.hour).night : 0); if (start) settle(start)
+  const start = wearing?.scene; sky.sew(start ? start.light(start.hour).sky : 'day'); if (start) settle(start)
   const programs = [sky, ocean, water, beach, props, rocks, surfer, wake, spray, post].flatMap(p => p.programs)
   let sun = null, size = null, solid = null, whole = null, froth = null
 
@@ -41,7 +41,7 @@ export function createRenderer(canvas, wearing) {
     gl, programs, watch(f) { mark = f }, sky, water, wake, tailor: surfer.tailor, rig: surfer.rig,
     get size() { return size },
     // Programs of the place that would stop the picture if they were used now.
-    get pending() { return [...sky.pending, ...rocks.pending] },
+    get pending() { return [...sky.pending, ...rocks.pending, ...beach.pending] },
     setSwell(w) { swell = w; water.setSwell(w) },
     setWind: v => ocean.setWind(v),
     // What the shop sells without the surfer in it, drawn on a 2D canvas; needs the textures of a frame that was drawn before. False when it has to be asked again later.

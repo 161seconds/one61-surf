@@ -56,7 +56,7 @@ test('nothing for somebody who lets go of the keys, or only taps one now and the
 test('the tube has shells of its own, for as long as one is inside', () => {
   // Waits for the tube, as the autopilot does.
   let inside = 0, there = 0
-  const { r } = play(40, r => ({ stall: r.ahead > -2.5 && r.t % 20 > 6 && r.t % 20 < 13 ? 1 : 0, pump: r.t % 20 > 14 ? 1 : 0 }), { sea: SCENES[1].sea, watch(r, { all }) { if (r.covered) inside += DT; if (all.some(s => s.tube)) there += DT } })
+  const { r } = play(40, r => ({ stall: r.ahead > -2.5 && r.t % 20 > 6 && r.t % 20 < 13 ? 1 : 0, pump: r.t % 20 > 14 ? 1 : 0 }), { sea: SCENES.find(s => s.id === 'cat-den').sea, watch(r, { all }) { if (r.covered) inside += DT; if (all.some(s => s.tube)) there += DT } })
   assert.ok(inside > 1, `only ${inside.toFixed(1)} s in the tube`); assert.ok(there > 1); assert.ok(r.shells > 3)
 })
 

@@ -64,7 +64,7 @@ test('impossible seas are held inside the range that can be ridden', () => {
 })
 
 // Another place, another sea.
-const [HOME, BLACK] = SCENES
+const HOME = SCENES[0], BLACK = SCENES.find(s => s.id === 'cat-den')
 const near = (a, b) => Object.keys(b).every(k => Math.abs(a[k] - b[k]) < 1e-9)
 test('a new place brings its own sea at once, and a fresh ride on it', () => {
   const g = createGame({ store: memory() }); assert.equal(g.place, HOME); g.start(); run(g, 3); const x = g.ride.waveX

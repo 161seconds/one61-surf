@@ -37,10 +37,27 @@ test('the feet of the rocks go down below the water and into the ground', () => 
   for (const place of SCENES) for (const { name, x, y, z, height } of stones(place)) { const low = STONES[name]().pos.reduce((m, v, i) => i % 3 === 1 ? Math.min(m, v) : m, 9) * height + y; assert.ok(low < (z < 0 ? -5 : landHeight(x, z, place) - 2), `${place.id}: ${name} ends at ${low.toFixed(1)}`) }
 })
 test('the coconut beach has no rocks in its sea, the black island a few tall ones, and the same ones come back every time', () => {
-  assert.deepEqual(stones(SCENES[0]), []); assert.deepEqual(stones(SCENES[3]), stones(SCENES[3]))
+  assert.deepEqual(stones(SCENES[0]), []); for (const place of SCENES) assert.deepEqual(stones(place), stones(place))
   const black = stones(SCENES.find(s => s.id === 'cat-den')).filter(s => s.z < 0); assert.ok(black.length >= 4 && black.length <= 14 && Math.max(...black.map(s => s.height / s.width)) > 3)
 })
 test('the volcano stands far off, beside the way the surfer looks, and its smoke starts at the rim', () => {
   const { mountain } = SCENES.find(s => s.id === 'cat-den'), far = Math.hypot(mountain.x, mountain.z), rim = STONES.volcano().pos.reduce((m, v, i) => i % 3 === 1 ? Math.max(m, v) : m, 0)
   assert.ok(far > 3000 && far < 9000); assert.ok(Math.atan2(-mountain.z, mountain.x) > 0 && Math.atan2(-mountain.z, mountain.x) < 0.5); assert.ok(mountain.height / far > 0.18, 'too low to see'); assert.ok(Math.abs(mountain.smoke * mountain.height - rim * mountain.height) < 120)
+})
+
+const corners = ({ pos, nrm, index }) => Array.from({ length: index.length / 3 }, (_, i) => [0, 1, 2].map(k => { const v = index[i * 3 + k] * 3; return { at: [...pos.slice(v, v + 3)], n: [...nrm.slice(v, v + 3)] } }))
+test('the columns of Gành Đá Đĩa have six sides and a flat top, each broken off at its own height', () => {
+  const heaps = Object.keys(STONES).filter(n => n.startsWith('columns')); assert.ok(heaps.length >= 3)
+  for (const name of heaps) {
+    const ways = new Set(), tops = new Set(); for (const [{ at, n }] of corners(STONES[name]())) if (n[1] > 0.9) tops.add(at[1].toFixed(3)); else { assert.ok(Math.abs(n[1]) < 0.02, `${name}: a side that leans`); ways.add(Math.round(Math.atan2(n[2], n[0]) * 180 / Math.PI + 360) % 360) }
+    assert.equal(ways.size, 6, `${name}: ${[...ways]}`); assert.ok(tops.size > 25, `${name}: ${tops.size} columns`); assert.ok(Math.max(...tops) - Math.min(...tops) > 0.5, 'no steps')
+  }
+  const all = stones(SCENES.find(s => s.id === 'da-dia')); assert.ok(all.every(s => s.name.startsWith('columns')) && all.length <= 90); assert.ok(all.filter(s => s.z < 0).length >= 12 && all.filter(s => s.z > 0).length >= 6); assert.ok(all.some(s => s.z < 0 && s.z > -125), 'none near enough to make out the columns')
+})
+test('ice breaks into flat faces with sharp edges: some bergs are tables, others end in peaks', () => {
+  const bergs = Object.keys(STONES).filter(n => n.startsWith('berg')); assert.ok(bergs.length >= 3)
+  const table = name => { const t = corners(STONES[name]()), high = t.flat().filter(c => c.at[1] > 0.55).map(c => c.at); return Math.max(...high.map(p => Math.hypot(p[0], p[2]))) }
+  for (const name of bergs) for (const [a, b, c] of corners(STONES[name]())) for (const k of [0, 1, 2]) assert.ok(Math.abs(a.n[k] - b.n[k]) < 1e-6 && Math.abs(a.n[k] - c.n[k]) < 1e-6, `${name}: a rounded edge`)
+  assert.ok(bergs.some(n => table(n) > 0.75) && bergs.some(n => table(n) < 0.5), bergs.map(table).join(' '))
+  const all = stones(SCENES.find(s => s.id === 'vinh-bang')); assert.ok(all.every(s => s.name.startsWith('berg') && s.z < 0)); assert.ok(all.length >= 12 && all.length <= 60 && all.some(s => s.z > -260) && all.some(s => s.z < -600))
 })
