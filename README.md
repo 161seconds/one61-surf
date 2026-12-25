@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://one61-surf.vercel.app"><img src="docs/cover.jpg" width="100%" alt="A surfer carves ahead of a breaking turquoise wave. Large white letters read Lướt Sóng."></a>
+<a href="https://one61-surf.vercel.app"><img src="https://one61-surf.vercel.app/docs/cover.jpg" width="100%" alt="A surfer carves ahead of a breaking turquoise wave. Large white letters read Lướt Sóng."></a>
 
 # Lướt Sóng
 
@@ -19,15 +19,15 @@ Reshape the seabed and the wave changes under your board.
 
 ## Change the seabed, change the wave
 
-<img src="docs/seabed.webp" width="100%" alt="The slope of the seabed goes from 6% to 26% and back. The wave turns from crumbling foam into a wide tube, then into foam again, while the surfer keeps riding.">
+<img src="https://one61-surf.vercel.app/docs/seabed.webp" width="100%" alt="The slope of the seabed goes from 6% to 26% and back. The wave turns from crumbling foam into a wide tube, then into foam again, while the surfer keeps riding.">
 
 Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabed. A gentle slope gives a soft wave that crumbles into foam. A steep one stops the water short and throws the crest forward into a tube you can ride through. You can also set the size and direction of the swell, and the time of day.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/tube.jpg" alt="The surfer inside the tube, seen from behind, with daylight at its far end"></td>
-    <td width="33%"><img src="docs/air.jpg" alt="The surfer in mid-air above the wave, with the sun low over the sea"></td>
-    <td width="33%"><img src="docs/palms.jpg" alt="The wave seen from the beach between palm trees, with fishing boats behind it"></td>
+    <td width="33%"><img src="https://one61-surf.vercel.app/docs/tube.jpg" alt="The surfer inside the tube, seen from behind, with daylight at its far end"></td>
+    <td width="33%"><img src="https://one61-surf.vercel.app/docs/air.jpg" alt="The surfer in mid-air above the wave, with the sun low over the sea"></td>
+    <td width="33%"><img src="https://one61-surf.vercel.app/docs/palms.jpg" alt="The wave seen from the beach between palm trees, with fishing boats behind it"></td>
   </tr>
   <tr>
     <td align="center">Wait for the tube</td>
