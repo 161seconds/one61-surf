@@ -1,5 +1,4 @@
-# Only the game itself goes online.
-docs
+# Only the game goes online, plus docs/: the README loads its pictures from the site.
 test
 README.md
 serve.mjs
