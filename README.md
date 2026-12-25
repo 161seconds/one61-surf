@@ -56,12 +56,13 @@ Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabe
 
 ```mermaid
 flowchart LR
-    You(["You"]) -->|"shape"| Seabed["Seabed"]
-    Seabed -->|"depth"| Wave["Wave<br/>speed, height, breaking, tube"]
-    Wave -->|"JavaScript"| Rider["Rider<br/>gravity, drag, edge grip"]
+    Seabed["Seabed<br/>you shape it"] -->|"depth"| Wave["Wave<br/>speed, height, tube"]
+    Wave -->|"JavaScript"| Rider["Rider<br/>you steer"]
     Wave -->|"GLSL"| Picture["Picture"]
-    You -->|"steer and jump"| Rider
-    Rider --> Picture
+    %% Two empty boxes keep the diagram clear of GitHub's zoom buttons.
+    Rider ~~~ Room[" "] ~~~ More[" "]
+    style Room fill:none,stroke:none
+    style More fill:none,stroke:none
 ```
 
 The wave is not an animation. `src/wave.js`, fewer than 200 lines, works it out from the depth of the water $`h`$, which falls from 9 m offshore to 1.7 m over the reef.
