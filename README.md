@@ -25,16 +25,32 @@ Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabe
 
 <table>
   <tr>
-    <td width="33%"><img src="https://one61-surf.vercel.app/docs/tube.jpg" alt="The surfer inside the tube, seen from behind, with daylight at its far end"></td>
-    <td width="33%"><img src="https://one61-surf.vercel.app/docs/air.jpg" alt="The surfer in mid-air above the wave, with the sun low over the sea"></td>
-    <td width="33%"><img src="https://one61-surf.vercel.app/docs/palms.jpg" alt="The wave seen from the beach between palm trees, with fishing boats behind it"></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/tube.jpg" alt="The surfer inside the tube, seen from behind, with daylight at its far end"></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/front.jpg" alt="The surfer in a flowered shirt, seen from the front, rides out of the mouth of the tube"></td>
   </tr>
   <tr>
     <td align="center">Wait for the tube</td>
+    <td align="center">Film the ride from the front</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/air.jpg" alt="The surfer in mid-air above the wave, with the sun low over the sea"></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/palms.jpg" alt="The wave seen from the beach between palm trees, with fishing boats behind it"></td>
+  </tr>
+  <tr>
     <td align="center">Jump off the top and spin</td>
     <td align="center">Or watch from the beach</td>
   </tr>
 </table>
+
+## Spend your shells
+
+<img src="https://one61-surf.vercel.app/docs/shop.jpg" width="100%" alt="The shop. Six boards lean on a bamboo rail with their prices in shells. On the beach the surfer, in a flowered shirt, holds a white board painted with blue lotus flowers.">
+
+Turns, tubes and jumps earn shells, the coins of this beach: one for every 100 points. Points for distance earn none. Press <kbd>C</kbd> to open the shop, which sells five more boards and six sets of clothes. Click anything to try it on before you buy it, and drag the surfer to see the back.
+
+Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere. Clothes are only for looks.
+
+Shells and purchases stay in your browser, next to your best score. Clearing the site's data removes them.
 
 ## Controls
 
@@ -46,11 +62,13 @@ Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabe
 | <kbd>↓</kbd> or <kbd>S</kbd> | drag down | slow down and let the tube catch up |
 | <kbd>Space</kbd> | tap, or tap with a second finger | jump |
 | <kbd>←</kbd> <kbd>→</kbd> in the air | drag sideways | spin; let go before you land |
+| <kbd>V</kbd> | *Nhìn từ trước*, *Nhìn từ sau* | during a ride, look from the front or from behind; from the front, left and right change places |
 | <kbd>B</kbd> | *Nặn đáy biển* | open the seabed panel |
+| <kbd>C</kbd> | *Cửa hàng* | open the shop |
 | <kbd>M</kbd> | *Tắt tiếng* | turn the sound off or on |
 | <kbd>R</kbd>, <kbd>Esc</kbd> | *Lướt lại*, *Về màn đầu* | ride again, go back to the title |
 
-**Scoring.** Mix your moves: each different one raises the multiplier, up to ×5. Repeating a move leaves the multiplier alone and pays less every time. The tube is worth 250 points a second, counted when you come out or fall.
+**Scoring.** Mix your moves: each different one raises the multiplier, up to ×5. Repeating a move leaves the multiplier alone and pays less every time. The tube is worth 250 points a second, counted when you come out or fall. Ending a ride early with <kbd>R</kbd>, <kbd>C</kbd> or <kbd>Esc</kbd> still pays its shells, but only a fall can set a best score.
 
 ## How the wave works
 
@@ -104,7 +122,7 @@ The site is static, and every push to `main` goes live on Vercel.
 npm test
 ```
 
-The tests run in Node, without a browser. They cover the wave, riding, scoring, the cameras, the rider's body, keys and touch, and sound.
+The tests run in Node, without a browser. They cover the wave, riding, scoring, the shop and what it saves, the cameras, the rider's body, keys and touch, and sound.
 
 Two more pages need a browser while `npm start` is running:
 
@@ -121,10 +139,11 @@ Two more pages need a browser while `npm start` is running:
 | `main.js` | the main loop that connects everything |
 | `render.js`, `water.js`, `sky.js`, `beach.js`, `post.js` | the order of drawing and each layer of the picture |
 | `ocean.js` | the ripples on the water |
-| `surfer.js`, `body.js`, `pose.js`, `board.js` | the rider's body and the board |
+| `surfer.js`, `body.js`, `pose.js`, `board.js`, `paint.js` | the rider's body and clothes, the boards and the artwork on them |
+| `gear.js`, `locker.js`, `shop.js`, `showroom.js` | what the shop sells, what the player owns, the shop's panel and its place on the beach |
 | `spray.js`, `wake.js` | spray and the trail behind the board |
 | `props.js`, `models.js` | palms, basket boats, umbrellas and people on the beach |
-| `camera.js`, `shots.js`, `pilot.js` | the camera behind the player; the cameras and the autopilot of the title screen |
+| `camera.js`, `shots.js`, `pilot.js` | the cameras behind and in front of the player; the cameras and the autopilot of the title screen |
 | `governor.js` | keeps the frame rate steady by changing the resolution |
 | `lab.js`, `hud.js`, `input.js`, `audio.js` | the seabed panel, the text on the screen, keys and touch, sound |
 | `gl.js`, `math.js`, `shaders/` | helpers for WebGL2 and vectors, GLSL shared by several layers |
