@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><title>So công thức sóng</title><link rel="icon" href="data:,">
+<style>body { font: 17px/1.5 system-ui, sans-serif; margin: 2em; max-width: 60em } td, th { padding: .25em 1.2em .25em 0; text-align: left } .bad { color: #c4261d; font-weight: 700 }</style>
+<h1>So công thức sóng trên card màn hình với bản JavaScript</h1>
+<p>Người lướt chạy trên <code>src/wave.js</code>, còn mặt nước được vẽ bằng <code>src/shaders/wave.glsl.js</code>. Hai bản phải ra cùng một con sóng, nếu không ván sẽ lơ lửng.</p>
+<table><thead><tr><th>Biển<th>Số điểm<th>Lệch nhiều nhất<th>Tại (x, z)<th></tr></thead><tbody></tbody></table><p id="end" role="status">Đang so</p>
+<script type="module">
+import { FULLSCREEN, Program, createGL, fullscreen, target, texture } from '../src/gl.js'
+import { makeSwell, surface } from '../src/wave.js'
+import { createWater } from '../src/water.js'
+import { WAVE_GLSL } from '../src/shaders/wave.glsl.js'
+
+const W = 512, H = 256, LIMIT = 0.02           // points along and away from the beach, metres they may differ
+const body = document.querySelector('tbody'), end = document.getElementById('end')
+try {
+  const gl = createGL(document.createElement('canvas')), water = createWater(gl), out = target(gl, [texture(gl, W, H, 'rgba32f', { filter: 'nearest' })])
+  const probe = new Program(gl, 'probe', FULLSCREEN, WAVE_GLSL + `uniform vec4 uGrid; out vec4 color; void main() { Wave w = wave(uGrid.xy + (gl_FragCoord.xy - .5) * uGrid.zw); color = vec4(w.pos, w.age); }`)
+  let bad = 0
+  // From the calmest to the fiercest sea, close to the break and far along the coast.
+  for (const sea of [{}, { slope: 0.06, swell: 3.2, angle: 50 }, { slope: 0.26, swell: 5.4, angle: 62 }, { slope: 0.2, swell: 4.8 }]) for (const waveX of [0, 700]) {
+    const w = makeSwell(sea); water.setSwell(w)
+    const x0 = waveX - 60, z0 = -130, dx = 230 / W, dz = 128 / H, px = new Float32Array(W * H * 4), S = {}
+    out.bind(); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); probe.use(water.uniforms, { uWaveX: waveX, uGrid: [x0, z0, dx, dz] }); fullscreen(gl)
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, px)
+    let worst = 0, at = [0, 0]
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = x0 + i * dx, z = z0 + j * dz, k = (j * W + i) * 4; surface(w, x, z, waveX, S)
+      const d = Math.hypot(S.x - px[k], S.y - px[k + 1], S.z - px[k + 2]); if (!(d <= worst)) { worst = d; at = [x, z] }
+    }
+    const ok = worst <= LIMIT; if (!ok) bad++
+    const row = body.insertRow(); for (const text of [`${JSON.stringify(sea)} sóng ở ${waveX} m`, (W * H).toLocaleString('vi-VN'), `${(worst * 1000).toFixed(2)} mm`, at.map(v => v.toFixed(1)).join(', '), ok ? 'Khớp' : 'LỆCH']) row.insertCell().textContent = text
+    if (!ok) row.className = 'bad'
+  }
+  end.textContent = bad ? `${bad} vùng biển bị lệch quá ${LIMIT * 100} cm.` : `Hai bản khớp nhau trong ${LIMIT * 100} cm.`; end.className = bad ? 'bad' : ''; window.result = { bad, rows: [...body.rows].map(r => r.innerText) }
+} catch (e) { end.textContent = e.message; end.className = 'bad'; window.result = { bad: -1, rows: [e.message] } }
+</script></html>

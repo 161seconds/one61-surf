@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createGame } from '../src/game.js'
+
+const DT = 1 / 60, IDLE = { steer: 0, pump: 0, stall: 0, jump: 0 }, STALL = { ...IDLE, stall: 1 }
+const memory = (start = null) => ({ value: start, get() { return this.value }, set(v) { this.value = v } })
+const run = (g, seconds, keys = IDLE) => { const events = []; for (let i = 0; i < seconds / DT; i++) events.push(...g.update(keys, DT)); return events }
+
+test('behind the title the autopilot rides on for as long as nobody plays', () => {
+  const g = createGame({ store: memory() })
+  assert.equal(g.mode, 'title')
+  run(g, 100)
+  assert.equal(g.mode, 'title'); assert.equal(g.ride.state, 'ride')
+})
+test('start hands the board over with a fresh score', () => {
+  const g = createGame({ store: memory() }); run(g, 20); g.start()
+  assert.equal(g.mode, 'ride'); assert.equal(g.ride.score, 0); assert.ok(g.ride.t === 0)
+  const before = g.ride.x; run(g, 2); assert.ok(g.ride.x > before + 10)
+})
+test('the keys steer the rider, not the autopilot', () => {
+  const height = steer => { const g = createGame({ store: memory() }); g.start(); run(g, 1); run(g, 0.8, { ...IDLE, steer }); return g.ride.height }
+  assert.ok(height(-1) > height(1) + 0.15)
+})
+test('a fall ends the run a moment later and shows the result', () => {
+  const g = createGame({ store: memory() }); g.start(); g.ride.score = 500
+  let fell = false
+  for (let i = 0; i < 40 / DT && !fell; i++) fell = g.update(STALL, DT).some(e => e.type === 'fall')
+  assert.ok(fell); assert.equal(g.mode, 'ride', 'the splash is still on screen')
+  run(g, 3)
+  assert.equal(g.mode, 'over')
+  assert.equal(g.result.cause, 'swallowed'); assert.equal(g.result.score, Math.round(g.ride.score)); assert.ok(g.result.seconds > 1 && g.result.distance > 10)
+})
+test('the best score is kept, and only a better one replaces it', () => {
+  const store = memory('90000'), finish = (g, score) => { g.start(); g.ride.score = score; for (let i = 0; i < 60 / DT && g.mode === 'ride'; i++) g.update(STALL, DT); return g.result }
+  const g = createGame({ store }); assert.equal(g.best, 90000)
+  assert.equal(finish(g, 0).record, false); assert.equal(Number(store.value), 90000)
+  assert.equal(finish(g, 95000).record, true); assert.ok(Number(store.value) >= 95000); assert.equal(g.best, Number(store.value))
+})
+test('a damaged or missing best score counts as zero', () => {
+  for (const bad of [null, '', 'abc', '-5', 'Infinity', '{}']) assert.equal(createGame({ store: memory(bad) }).best, 0, String(bad))
+})
+test('storage that refuses to work does not stop the game', () => {
+  const broken = { get() { throw new Error('denied') }, set() { throw new Error('denied') } }, g = createGame({ store: broken })
+  g.start(); g.ride.score = 50; for (let i = 0; i < 60 / DT && g.mode === 'ride'; i++) g.update(STALL, DT)
+  assert.equal(g.mode, 'over'); assert.ok(g.best > 0)
+})
+test('the same ride comes out at 30, 60 and 144 frames a second', () => {
+  const where = fps => { const g = createGame({ store: memory() }); g.start(); for (let i = 0; i < 5 * fps; i++) g.update(IDLE, 1 / fps); return g.ride }
+  const a = where(60)
+  for (const fps of [30, 144]) { const b = where(fps); assert.ok(Math.abs(a.x - b.x) < 0.7 && Math.abs(a.height - b.height) < 0.08, `${fps}: ${a.x - b.x}, ${a.height - b.height}`) }
+})
+test('the sea can be reshaped in every mode and glides to the new shape', () => {
+  const g = createGame({ store: memory() }); g.start(); run(g, 3)
+  g.reshape({ slope: 0.24, swell: 5 }); assert.ok(Math.abs(g.sea.slope - 0.14) < 1e-9, 'not at once')
+  run(g, 4); assert.ok(Math.abs(g.sea.slope - 0.24) < 1e-3 && Math.abs(g.sea.swell - 5) < 1e-2); assert.equal(g.ride.state, 'ride')
+  assert.equal(g.ride.w, g.w)
+})
+test('impossible seas are held inside the range that can be ridden', () => {
+  const g = createGame({ store: memory() }); g.reshape({ slope: 9, swell: -3, angle: NaN, nonsense: 4 }); run(g, 5)
+  assert.ok(g.sea.slope <= 0.26 && g.sea.swell >= 3.2 && g.sea.angle === 56 && !('nonsense' in g.sea))
+})

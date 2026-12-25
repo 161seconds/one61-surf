@@ -1,0 +1,12 @@
+{
+  "name": "one61-surf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Game lướt sóng 3D: sóng tính từ đáy biển, vẽ bằng WebGL2 shader.",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}

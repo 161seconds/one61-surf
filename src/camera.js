@@ -1,0 +1,92 @@
+// Chase camera. It lives in the wave's own frame (along the crest, in front of the crest, up). As the breaking lip comes
+// near it closes in behind the rider and slips under the lip while that is still up in the air, so the falling water
+// never comes between the two. After a fall it climbs above the white water and looks for the surfer.
+import { crestFrame, curtainAt, faceAt, surface } from './wave.js'
+import { clamp, ease, mix, smooth } from './math.js'
+import { anchor } from './ride.js'
+
+const S = {}
+// Water height under a ground point.
+export function waterAt(w, x, z, waveX) {
+  let gx = x, gz = z
+  for (let i = 0; i < 6; i++) { surface(w, gx, gz, waveX, S); gx += (x - S.x) * 0.7; gz += (z - S.z) * 0.7 }
+  return S.y
+}
+// How far in front of the crest the falling water reaches, tau seconds after the lip starts to throw.
+const splashLine = (w, wf, tau) => tau < 0 ? wf * 0.9 * Math.exp(tau * 2) : wf * 0.9 + w.throwSpeed * Math.min(tau, w.fall) + 3 * smooth(w.fall, w.cave + 0.5, tau)
+const BLIND = 0.32                              // seconds the white water covers the lens when the tube caves in
+
+export function createCamera({ still = false } = {}) {
+  const view = { eye: [0, 0, 0], at: [0, 0, 1], up: [0, 1, 0], fov: 1, white: 0 }           // white: how much the foam covers the lens
+  // Springs: the rider's place on the wave (softened, so landings do not jolt the picture) and the eye's offset from it.
+  const mid = [0, 0, 0], midV = [0, 0, 0], pos = [0, 0, 0], vel = [0, 0, 0], aim = [0, 0, 0]
+  let inside = 0, roll = 0, fresh = true, shake = 0, t = 0, lift = 0, blind = 0, look0 = null
+  const spring = (p, v, want, stiff, dt) => {
+    for (let i = 0; i < 3; i++) {
+      if (fresh) { p[i] = want[i]; v[i] = 0 }
+      v[i] += ((want[i] - p[i]) * stiff - v[i] * 2 * Math.sqrt(stiff)) * dt; p[i] += v[i] * dt
+    }
+  }
+  return {
+    view,
+    get inside() { return inside },
+    reset() { fresh = true },
+    kick(k) { if (!still) shake = Math.max(shake, k) },
+    // focus: the surfer's chest, which the white water carries off after a fall.
+    update(r, dt, focus = [r.x, r.y, r.z]) {
+      if (r.state === 'fall') return fallen(r, dt, focus)
+      const { w, c } = r, [sin, cos] = crestFrame(w, -r.z), pace = w.V * w.cosB
+      t += dt; view.white = Math.max(0, view.white - dt * 1.6); blind = 0; look0 = null
+      // Under the lip, unless the rider is already out on the flat where it is going to land.
+      const under = smooth(-0.42, -0.04, c.tau) * (1 - smooth(-0.6, 0.6, c.n - curtainAt(w, c.H, c.wf, r.y + 0.8)))
+      inside += (under - inside) * (fresh ? 1 : ease(dt, 0.1))
+      // Where the eye should be, relative to the rider: along the crest, out from the crest, up.
+      const near = smooth(-1, -0.25, c.tau), back = mix(mix(6.1 + 0.1 * (r.speed - 11), 3.1, near), 2.4, smooth(0.8, 1.5, c.tau)), tau = c.tau + back / pace
+      const out = Math.max(c.n + 1.5, splashLine(w, c.wf, tau) + 1.7) - c.n
+      const eyeY = clamp(r.y + 0.75, 1, 0.5 * c.H), mid0 = mix(faceAt(w, c.H, c.wf, eyeY), curtainAt(w, c.H, c.wf, eyeY, clamp(tau, 0, w.fall)), 0.5) - c.n
+      const want = [-back, mix(out, mid0, inside), mix(1.75 - 0.35 * r.y, eyeY - r.y, inside)]
+      const k = fresh ? 1 : 0, [ax, az] = anchor(r)
+      spring(mid, midV, [r.x - ax, r.y, r.z - az], 70, dt); spring(pos, vel, want, 44, dt)
+      const mx = mid[0] + ax, mz = mid[2] + az, x = mx + pos[0] * cos + pos[1] * sin, z = mz - pos[0] * sin + pos[1] * cos
+      const need = waterAt(w, x, z, r.waveX) + mix(0.85, 0.45, inside) - mid[1] - pos[2]
+      lift += (Math.max(0, need) - lift) * (k || ease(dt, 0.12))
+      const y = mid[1] + pos[2] + lift
+      const look = [mix(mix(2.9, 1.1, near), 5 * cos, inside), mix(0.95 - 0.25 * r.y, 0.9 - 0.2 * r.y, inside), mix(0.2 + 0.7 * r.yaw, -5 * sin + 1, inside)]
+      for (let i = 0; i < 3; i++) aim[i] += (look[i] - aim[i]) * (k || ease(dt, 0.22))
+      shake *= Math.exp(-dt * 4)
+      const jig = f => shake * (Math.sin(t * f) + Math.sin(t * f * 1.7 + 1)) * 0.06
+      view.eye[0] = x + jig(31); view.eye[1] = y + jig(37); view.eye[2] = z + jig(29)
+      view.at[0] = mx + aim[0]; view.at[1] = mid[1] + aim[1]; view.at[2] = mz + aim[2]
+      roll += ((still ? 0 : clamp(r.yawRate * 0.02, -0.05, 0.05)) - roll) * ease(dt, 0.25)
+      const dx = view.at[0] - x, dz = view.at[2] - z, l = Math.hypot(dx, dz)
+      view.up[0] = -dz / l * roll; view.up[2] = dx / l * roll
+      view.fov = mix(1.0 + 0.14 * smooth(11, 19, r.speed), 1.25, inside)
+      fresh = false
+    },
+  }
+
+  function fallen(r, dt, focus) {
+    const { w } = r; t += dt; blind += dt
+    const swallowed = inside > 0.5 && !still
+    if (swallowed && blind < BLIND) { view.white = smooth(0, BLIND * 0.8, blind); return }       // the tube closes over the lens
+    const cut = swallowed || !look0 && still
+    if (!look0) look0 = [...view.at]
+    view.white = Math.max(0, view.white - dt * 1.6); inside = 0
+    const age = Math.max(0, r.fallT - BLIND), turn = 0.35 - 0.035 * age, far = mix(8.5, 6.2, smooth(0.5, 5, age))
+    const goal = [focus[0] - far * Math.cos(turn), mix(5.4, 2.1, smooth(1, 5.5, age)), focus[2] + far * Math.sin(turn)]
+    const floor = waterAt(w, goal[0], goal[2], r.waveX) + 1.1; goal[1] = Math.max(goal[1], floor)
+    const k = cut ? 1 : ease(dt, 0.45), eye = view.eye
+    for (let i = 0; i < 3; i++) { eye[i] += (goal[i] - eye[i]) * k; view.at[i] += ([focus[0] + 1.5, Math.max(focus[1], 0) + 0.5, focus[2] - 2.2][i] - view.at[i]) * (cut ? 1 : ease(dt, 0.3)) }
+    eye[1] = Math.max(eye[1], waterAt(w, eye[0], eye[2], r.waveX) + 0.7)
+    view.up[0] *= 1 - ease(dt, 0.3); view.up[2] *= 1 - ease(dt, 0.3); view.fov += (0.95 - view.fov) * k
+  }
+}
+
+// Tall windows get a wider lens.
+export const lens = (fov, w, h) => 2 * Math.atan(Math.tan(fov / 2) * Math.max(1, 1.25 * h / w) ** 0.7)
+// Words stand on the left of a wide window and at the foot of a tall one, the seabed panel always at the bottom:
+// how far the picture slides out from under them, right and up.
+export function aside(mode, lab, w, h) {
+  const wide = w > h, title = mode === 'title'
+  return [!wide ? 0 : title ? 0.32 : mode === 'over' ? 0.12 : 0, lab ? 0.3 : title && !wide ? 0.15 : 0]
+}
