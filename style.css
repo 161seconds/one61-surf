@@ -68,18 +68,19 @@ body[data-mode=over] #result { opacity: 1; visibility: visible; transition-delay
 .wages { font-size: 21px; color: var(--gold) } .story { margin: 8px 0 24px; font-size: 19px; max-width: 26em }
 
 /* The shop: deep water behind the words again, the beach stays in sight beside it. Boards lean on a bamboo rail, clothes hang
-   on a line; --m is how long a metre is on the shelves. */
+   on a line, everything else lies on a plank; --m is how long a metre is on the shelves. */
 #shop { position: fixed; z-index: 2; inset: 0 auto 0 0; width: min(52vw, 720px); padding: 20px 72px 26px var(--edge); display: flex; flex-direction: column; gap: 14px; overflow: hidden auto; background: linear-gradient(90deg, rgb(5 47 58 / .95) 76%, transparent) }
 body:not([data-mode=shop]) #shop { display: none }
 #shop header { display: flex; align-items: baseline; gap: 26px } #shop h2 { font-size: clamp(32px, 3.6vw, 50px); font-weight: 800; line-height: 1.1 }
 #aisles { display: flex; gap: 26px; font-size: 20px } #aisles span { display: block; padding: 3px 0; cursor: pointer; white-space: nowrap }
 #aisles span, .tag { border-bottom: 3px solid transparent } #shop input:checked ~ span:last-child { border-color: currentColor } #shop input:focus-visible ~ span:last-child { outline: 3px solid var(--gold); outline-offset: 3px }
-.rack { --m: 13vh; display: flex; margin: 0 -10px; row-gap: 12px } .rack[data-kind=board] { align-items: flex-end } .rack[data-kind=outfit] { --m: 11.5vh; flex-wrap: wrap }
+.rack { --m: 13vh; display: flex; margin: 0 -10px; row-gap: 12px } .rack[data-kind=board] { align-items: flex-end } .rack[data-kind=outfit] { --m: 11.5vh; flex-wrap: wrap } .rack[data-kind=extra] { --m: calc(16vh - 29px); flex-wrap: wrap }
 .rack[data-kind=outfit] label { flex: 1 0 22% }                                  /* four sets of shorts, then three of long trousers */
+.rack[data-kind=extra] label { flex: 0 0 33.3% }
 .rack label { position: relative; flex: none; padding: 10px 10px 0; text-align: center; cursor: pointer }
 .rack label::before { content: ''; position: absolute; left: 0; right: 0; height: 3px; top: calc(8px + var(--m) * .13); background: var(--sand) }
-.rack[data-kind=board] label::before { height: 9px; top: auto; bottom: calc(36px + var(--m)); background: linear-gradient(#efdcae, #b08c50 70%, #7f6231) }
-.rack canvas { position: relative; display: block; height: calc(var(--m) * var(--tall)); margin: 0 auto 8px; transition: transform .18s; transform-origin: 50% 100% } .rack[data-kind=outfit] canvas { transform-origin: 50% 9% }
+.rack:is([data-kind=board], [data-kind=extra]) label::before { height: 9px; top: auto; bottom: calc(36px + var(--m)); background: linear-gradient(#efdcae, #b08c50 70%, #7f6231) } .rack[data-kind=extra] label::before { bottom: 35px }
+.rack canvas { position: relative; display: block; height: calc(var(--m) * var(--tall)); margin: 0 auto 8px; transition: transform .18s; transform-origin: 50% 100% } .rack[data-kind=outfit] canvas { transform-origin: 50% 9% } .rack[data-kind=extra] canvas { margin-bottom: 16px }
 .rack label:hover canvas, .rack input:checked ~ canvas { transform: scale(1.07) }
 .tag { display: inline-block; padding: 0 4px; font-size: 16px; white-space: nowrap } .tag .shell { color: var(--gold) }
 #card { max-width: 30em } #card h3 { font-size: clamp(22px, 2.4vw, 33px); font-weight: 800; line-height: 1.2 } .traits { color: var(--sand) }
@@ -99,12 +100,13 @@ body[data-lab] #title, body[data-lab] #result { bottom: calc(var(--panel) + 12px
 @media (max-height: 760px) { body[data-lab] #result :is(.best, .story) { display: none } body[data-lab] .points { font-size: 44px } body[data-lab] #result h2 { font-size: 24px } }
 /* Small windows: the shelves become one row to slide through and take whatever height the words leave them. */
 @media (max-height: 640px), (max-width: 900px), (orientation: portrait) {
-  #shop { width: 60vw; padding: 10px 56px 12px var(--edge); display: grid; grid-template: auto minmax(96px, 1fr) auto auto / 1fr auto; gap: 4px 16px } #shop > * { grid-column: 1 / -1; min-width: 0 } #shop header { display: contents } #shop h2 { position: absolute; clip-path: inset(50%) }
-  #shop #aisles, #shop .purse { grid-area: 1 / 1; align-self: center } #shop .purse { grid-column: 2 }
+  #shop { width: 60vw; padding: 10px 56px 12px var(--edge); display: grid; grid-template: auto minmax(96px, 1fr) auto auto / 1fr auto; gap: 4px 12px } #shop > * { grid-column: 1 / -1; min-width: 0 } #shop header { display: contents } #shop h2 { position: absolute; clip-path: inset(50%) }
+  #shop #aisles, #shop .purse { grid-area: 1 / 1; align-self: center } #shop .purse { grid-column: 2; font-size: 20px } #aisles { gap: clamp(8px, 3vw, 20px); font-size: clamp(16px, 4.7vw, 18px) }
   #racks { container-type: size } .rack { --m: calc((100cqh - 52px) / 2.72); overflow-x: auto; scrollbar-width: none; padding: 0 34px 7px 0; mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent) }
-  .rack[data-kind=outfit] { --m: calc((100cqh - 52px) / 1.5); flex-wrap: nowrap } .rack[data-kind=outfit] label { flex: none }
+  .rack[data-kind=outfit] { --m: calc((100cqh - 52px) / 1.5); flex-wrap: nowrap } .rack[data-kind=extra] { --m: calc((100cqh - 60px) / 1.2); flex-wrap: nowrap } .rack:is([data-kind=outfit], [data-kind=extra]) label { flex: none }
   #card { height: 5.7em; font-size: 15px; line-height: 1.3 } #card h3 { font-size: 21px } #shop .ways { gap: 2px 8px; font-size: 15px } #shop .board { height: 46px; width: 170px; font-size: 21px } #shop #buy { font-size: 17px }
 }
 @media (orientation: portrait) { #shop { inset: auto 0 0; width: auto; height: clamp(300px, 26vh + 200px, 56vh); padding: 24px var(--edge) 12px; background: linear-gradient(0deg, rgb(5 47 58 / .95) 90%, transparent) } }
 @media (max-height: 340px), (orientation: portrait) and (max-height: 600px) { #card { height: 3.1em } #card p:has(+ .traits:not(:empty)) { display: none } }      /* no room for the story, the figures stay */
+@media (max-width: 340px) { #shop .board { width: 150px } #shop .plain { padding: 10px 1px } #card { height: 4.5em } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } #toast.on { animation-timing-function: steps(1) } .board:hover { transform: none } }

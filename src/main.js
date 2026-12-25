@@ -40,7 +40,7 @@ function createTimer(gl) {
 
 async function load(locker) {
   hud.loading(0); await frame(); await frame()                 // let the title appear before the heavy work starts
-  const R = createRenderer(canvas, locker.wearing.outfit), all = R.programs
+  const R = createRenderer(canvas, locker.wearing), all = R.programs
   for (let i = 0; i < all.length; i++) { while (!all[i].ready) await frame(); all[i].use(); hud.loading(0.4 * (i + 1) / all.length) }
   R.water.bakeFoam(); R.setWind(5); R.setHour(HOUR)
   do { hud.loading(0.4 + 0.6 * R.sky.progress); await frame() } while (R.sky.bake(1))
@@ -50,7 +50,7 @@ async function load(locker) {
 function run(R, locker) {
   const game = createGame({ store: keep(BEST), locker }), input = createInput(window, canvas), pose = createPose(), drops = createDrops(), chase = createCamera({ still }), director = createDirector({ still }), governor = createGovernor(), timer = createTimer(R.gl), audio = createAudio()
   const lab = createLab(game, { hour: HOUR, onHour: h => R.setHour(h) })
-  const room = createShowroom({ still }), shop = createShop(locker, { clothes: R.picture, bought() { audio.hit({ type: 'buy' }); hud.purse(locker.coins) } })
+  const room = createShowroom({ still }), shop = createShop(locker, { photo: R.picture, bought() { audio.hit({ type: 'buy' }); hud.purse(locker.coins) } })
   let last = performance.now(), seen = last, clock = 0, wet = 0, cut = true, grip = null; const shift = [0, 0]
   R.setSwell(game.w); R.wake.clear()
 
@@ -100,7 +100,7 @@ function run(R, locker) {
     if (events.some(e => e.type === 'cut')) { pose.reset(); director.reset() }
     if (game.mode !== before) enter(game.mode)
     const film = shopping ? room : game.mode === 'title' ? director : chase
-    if (shopping) room.update(dt, { board: shop.on.board, aisle: shop.aisle, w: innerWidth, h: innerHeight })
+    if (shopping) room.update(dt, { ...shop.on, aisle: shop.aisle, w: innerWidth, h: innerHeight })
     else { pose.update(r, dt); drops.update(r, pose, events, dt); film.update(r, dt, chest(pose)) }
     if (game.mode === 'ride') {
       hud.update(r, keys, dt)

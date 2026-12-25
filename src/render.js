@@ -15,10 +15,10 @@ import { createWater } from './water.js'
 
 const NEAR = 0.12, FAR = 30000
 
-// outfit: what the surfer wears in the first frame, the only clothes the opening waits for.
-export function createRenderer(canvas, outfit) {
+// wearing: what the surfer has on in the first frame, all that the opening waits for.
+export function createRenderer(canvas, wearing) {
   const gl = createGL(canvas), noise = noiseTexture(gl)
-  const surfer = createSurfer(gl, outfit)                  // first, because its program takes the longest to compile
+  const surfer = createSurfer(gl, wearing)                  // first, because its program takes the longest to compile
   const sky = createSky(gl, NOISE_GLSL, SKY_GLSL, noise), ocean = createOcean(gl), water = createWater(gl), beach = createBeach(gl, SHADE_GLSL), props = createProps(gl), wake = createWake(gl), spray = createSpray(gl), post = createPost(gl)
   const programs = [sky, ocean, water, beach, props, surfer, wake, spray, post].flatMap(p => p.programs)
   let sun = null, size = null, solid = null, whole = null
@@ -33,13 +33,13 @@ export function createRenderer(canvas, outfit) {
 
   let mark = () => {}, swell = null, last = null
   return {
-    gl, programs, watch(f) { mark = f }, sky, water, wake, tailor: surfer.tailor,
+    gl, programs, watch(f) { mark = f }, sky, water, wake, tailor: surfer.tailor, rig: surfer.rig,
     get size() { return size },
     setSwell(w) { swell = w; water.setSwell(w) },
     setWind: v => ocean.setWind(v),
-    // The clothes of the shop without the surfer in them, drawn on a 2D canvas; needs the light of a frame that was drawn before. False when it has to be asked again later.
-    picture(outfit, canvas, metres) {
-      const w = canvas.width * 2, h = canvas.height * 2, px = surfer.picture(last, outfit, w, h, metres); if (!px) return false
+    // What the shop sells without the surfer in it, drawn on a 2D canvas; needs the light of a frame that was drawn before. False when it has to be asked again later.
+    picture(article, canvas, metres) {
+      const w = canvas.width * 2, h = canvas.height * 2, px = surfer.picture(last, article, w, h, metres); if (!px) return false
       const big = Object.assign(document.createElement('canvas'), { width: w, height: h }), c = canvas.getContext('2d')
       big.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0); c.imageSmoothingQuality = 'high'; c.setTransform(1, 0, 0, -1, 0, canvas.height); c.drawImage(big, 0, 0, canvas.width, canvas.height); return true
     },
@@ -50,7 +50,7 @@ export function createRenderer(canvas, outfit) {
       const origin = Math.floor(view.eye[0] / WORLD) * WORLD, local = p => [p[0] - origin, p[1], p[2]]
       const eye = local(view.eye), proj = mul(slide(perspective(view.fov, width / height, NEAR, FAR), ...(view.shift ?? [0, 0])), lookAt(eye, local(view.at), view.up))
       mark('fft'); ocean.update(view.time); mark('shadow+wake')
-      if (view.pose) { surfer.wear(view.gear); surfer.prepare(view.pose, [origin, 0, 0], sun.dir) }
+      if (view.pose) { surfer.wear(view.gear); surfer.prepare(view.pose, [origin, 0, 0], sun.dir, view.gear, view.dt) }
       if (view.rest) wake.update(view.mark, [view.rest[0] - origin, view.rest[1]], view.dt)
       const frame = last = {
         uViewProj: proj, uInvViewProj: invert(proj), uCam: eye, uTime: view.time, uWaveX: view.waveX - origin, uCenter: view.center,

@@ -7,7 +7,7 @@ const rich = (coins, more = {}) => memory(JSON.stringify({ coins, owned: [], wea
 
 test('a new player has no coins and wears what is free', () => {
   const l = createLocker(memory()); assert.equal(l.coins, 0); assert.equal(l.front, false)
-  assert.equal(l.wearing.board.id, 'mat-thuyen'); assert.equal(l.wearing.outfit.id, 'co-do'); assert.ok(l.has('board', 'mat-thuyen') && !l.has('board', 'la-chuoi'))
+  assert.equal(l.wearing.board.id, 'mat-thuyen'); assert.equal(l.wearing.outfit.id, 'co-do'); assert.deepEqual(l.wearing.extras, []); assert.ok(l.has('board', 'mat-thuyen') && !l.has('board', 'la-chuoi') && !l.has('extra', 'non-la'))
 })
 test('a hundred points from tricks make one coin, what is left over makes none', () => {
   const store = memory(), l = createLocker(store)
@@ -32,6 +32,20 @@ test('only what is owned can be worn', () => {
   const store = rich(300), l = createLocker(store); assert.equal(l.wear('board', 'rong-ly'), false); assert.equal(l.wearing.board.id, 'mat-thuyen')
   l.buy('board', 'la-chuoi'); assert.equal(l.wear('board', 'mat-thuyen'), true); assert.equal(createLocker(store).wearing.board.id, 'mat-thuyen'); assert.equal(l.wear('board', 'la-chuoi'), true); assert.equal(l.coins, 100)
 })
+const names = l => l.wearing.extras.map(a => a.id)
+test('several extras are worn at once, and each comes off without the others', () => {
+  const store = rich(1000), l = createLocker(store); for (const id of ['non-la', 'khan-ran', 'kinh-den']) assert.equal(l.buy('extra', id), true)
+  assert.equal(l.coins, 700); assert.deepEqual(names(l), ['khan-ran', 'kinh-den', 'non-la'], 'in the order of the shelf'); assert.equal(l.wear('extra', 'kinh-den', false), true); assert.deepEqual(names(createLocker(store)), ['khan-ran', 'non-la'])
+  assert.ok(l.has('extra', 'kinh-den'), 'taken off, not given back'); l.wear('extra', 'kinh-den'); l.wear('extra', 'kinh-den'); assert.deepEqual(names(l), ['khan-ran', 'kinh-den', 'non-la']); assert.equal(l.wearing.outfit.id, 'co-do')
+})
+test('an extra that was not paid for cannot be worn', () => {
+  const l = createLocker(rich(59)); assert.equal(l.wear('extra', 'non-la'), false); assert.equal(l.buy('extra', 'khan-ran'), false); assert.deepEqual(names(l), []); assert.equal(l.coins, 59)
+  assert.deepEqual(names(createLocker(rich(0, { extras: ['phao-vit'] }))), [], 'worn but never bought')
+})
+test('a damaged list of extras takes nothing else with it', () => {
+  for (const extras of [7, 'non-la', null, { a: 1 }, [null, 3, {}]]) { const l = createLocker(rich(70, { owned: ['non-la'], extras })); assert.deepEqual(names(l), [], JSON.stringify(extras)); assert.equal(l.coins, 70); assert.equal(l.wear('extra', 'non-la'), true); assert.deepEqual(names(l), ['non-la']) }
+  assert.deepEqual(names(createLocker(rich(0, { owned: ['non-la'], extras: ['non-la', 'non-la'] }))), ['non-la'])
+})
 test('the camera the player likes is remembered', () => { const store = memory(), l = createLocker(store); l.front = true; assert.equal(createLocker(store).front, true); assert.equal(createLocker(store).coins, 0) })
 test('a damaged save loses only its damaged part', () => {
   for (const bad of ['', 'abc', 'null', '[]', '7', '"x"', '{']) { const l = createLocker(memory(bad)); assert.equal(l.coins, 0, bad); assert.equal(l.wearing.board.id, 'mat-thuyen', bad); assert.equal(l.earn(300), 3, bad) }
@@ -40,8 +54,8 @@ test('a damaged save loses only its damaged part', () => {
   assert.equal(createLocker(rich(5, { wear: { board: 'rong-ly' } })).wearing.board.id, 'mat-thuyen', 'worn but never bought')
 })
 test('things a later version sells stay in the save', () => {
-  const store = rich(500, { owned: ['non-la', 7, null], wear: { hat: 'non-la' } }), l = createLocker(store); l.buy('board', 'la-chuoi')
-  const kept = JSON.parse(store.value); assert.deepEqual(kept.owned, ['non-la', 'la-chuoi']); assert.equal(kept.wear.hat, 'non-la')
+  const store = rich(500, { owned: ['ao-tuong-lai', 7, null], wear: { place: 'ha-long' }, extras: ['giay-tuong-lai', 7] }), l = createLocker(store); l.buy('board', 'la-chuoi'); l.buy('extra', 'khan-ran')
+  const kept = JSON.parse(store.value); assert.deepEqual(kept.owned, ['ao-tuong-lai', 'la-chuoi', 'khan-ran']); assert.equal(kept.wear.place, 'ha-long'); assert.deepEqual(kept.extras, ['giay-tuong-lai', 'khan-ran'])
 })
 test('two open windows do not undo each other', () => {
   const store = rich(300), a = createLocker(store), b = createLocker(store)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BOARDS, OUTFITS, SHELVES, find, traits } from '../src/gear.js'
+import { BOARDS, EXTRAS, OUTFITS, SHELVES, find, traits } from '../src/gear.js'
 import { RANGE } from '../src/game.js'
 import { newRide, step } from '../src/ride.js'
 import { pilot } from '../src/pilot.js'
@@ -8,12 +8,12 @@ import { makeSwell } from '../src/wave.js'
 
 const DT = 1 / 120, IDLE = { steer: 0, pump: 0, stall: 0, jump: 0 }
 
-test('every article has its own name, a word about it and a fair price; one of each kind is free', () => {
+test('every article has its own name, a word about it and a fair price; one board and one outfit are free', () => {
   const all = Object.values(SHELVES).flat()
   assert.equal(new Set(all.map(a => a.id)).size, all.length); assert.equal(new Set(all.map(a => a.name)).size, all.length)
   for (const a of all) assert.ok(/^[a-z0-9-]+$/.test(a.id) && a.name && a.say.length > 10 && Number.isInteger(a.price), a.id)
-  for (const [kind, shelf] of Object.entries(SHELVES)) { assert.equal(shelf[0].price, 0, kind); assert.ok(shelf.slice(1).every((a, i) => a.price > shelf[i].price), `${kind}: dearer from left to right`) }
-  assert.ok(BOARDS.length === 6 && BOARDS.slice(1).every(b => b.price >= 200 && b.price <= 800)); assert.ok(OUTFITS.length === 7 && OUTFITS[1].price === 40)
+  for (const [kind, shelf] of Object.entries(SHELVES)) { assert.equal(shelf[0].price === 0, kind !== 'extra', kind); assert.ok(shelf.slice(1).every((a, i) => a.price > shelf[i].price), `${kind}: dearer from left to right`) }
+  assert.ok(BOARDS.length === 6 && BOARDS.slice(1).every(b => b.price >= 200 && b.price <= 800)); assert.ok(OUTFITS.length === 7 && OUTFITS[1].price === 40); assert.ok(EXTRAS.length === 5 && EXTRAS.every(a => a.price >= 40 && a.price <= 400))
 })
 test('every outfit is cut to fit the body it is drawn on', () => {
   const inside = (v, a, b) => v >= a && v <= b

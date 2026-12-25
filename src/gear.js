@@ -40,7 +40,16 @@ export const OUTFITS = [
     look: cut('ba-ba', ['#6d4a7a', '#46284f', '#1c1b22', '#1c1b22'], 0.47, 0.905, 0.135, 1.485, [0.015, 0.014, 0.012, 0.034]) },
 ]
 
-export const SHELVES = { board: BOARDS, outfit: OUTFITS }
+// What goes on over the clothes. Each has a place of its own on the body, so all of them can be worn at once (extras.js).
+export const EXTRAS = [
+  { id: 'khan-ran', name: 'Khăn rằn', price: 60, say: 'Quấn cổ, lau mặt, lau ván, việc gì cũng xong.' },
+  { id: 'kinh-den', name: 'Kính đen', price: 90, say: 'Ngã thì ngã, ngầu vẫn phải ngầu.' },
+  { id: 'non-la', name: 'Nón lá', price: 150, say: 'Che nắng che mưa. Có quai lụa nên bay cao cũng không rơi.' },
+  { id: 'vong-hoa', name: 'Vòng hoa', price: 180, say: 'Hoa sứ trắng xâu với hoa giấy hồng, như khách vừa tới đảo.' },
+  { id: 'phao-vit', name: 'Phao vịt', price: 350, say: 'Biết bơi rồi vẫn đeo, cho có bạn.' },
+]
+
+export const SHELVES = { board: BOARDS, outfit: OUTFITS, extra: EXTRAS }
 export const find = (kind, id) => SHELVES[kind]?.find(a => a.id === id)
 
 const WORDS = { turn: 'quẹo', glide: 'giữ tốc độ', spin: 'xoay' }

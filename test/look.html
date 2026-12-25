@@ -1,15 +1,16 @@
 <!DOCTYPE html><html lang="vi"><meta charset="utf-8"><title>Soi một khoảnh khắc</title><link rel="icon" href="data:,"><style>body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id="c"></canvas>
 <!-- For development. In the console: ride(13.2) draws the autopilot in the tube, ride(5, { look: [6, 120, 3.4] }) looks from 6 m away at 120 degrees and 3.4 m up, ride(13.2, { front: true }) films from ahead,
-     ride(5, { board: 'rong-ly', outfit: 'ao-hoa' }) puts on what the shop sells,
+     ride(5, { board: 'rong-ly', outfit: 'ao-hoa', extras: ['non-la'] }) puts on what the shop sells,
      hour(9) moves the sun, await profile() gives the graphics card's milliseconds per layer. The game itself never loads this page. -->
 <script type="module">
 import { createRenderer } from '../src/render.js'
 import { makeSwell, crestX, restAt } from '../src/wave.js'
-import { OUTFITS, find } from '../src/gear.js'
+import { find } from '../src/gear.js'
+import { PRINTS } from '../src/surfer.js'
 const canvas = document.getElementById('c'); canvas.width = innerWidth; canvas.height = innerHeight
 try {
   const R = window.R = createRenderer(canvas); let w = window.w = makeSwell()
-  const t0 = performance.now(); for (const p of [...R.programs, ...OUTFITS.map(o => R.tailor.get(o.look.print))]) p.use(); console.log('shaders', performance.now() - t0)
+  const t0 = performance.now(); for (const p of [...R.programs, ...[...Object.keys(PRINTS), 'extras', 'extras shadow'].map(R.tailor.get)]) p.use(); console.log('shaders', performance.now() - t0)
   R.water.bakeFoam(); R.setSwell(w); R.setWind(5); R.setHour(7.4); while (R.sky.bake(2)); R.gl.finish(); console.log('ready', performance.now() - t0)
   // eye/at are offsets from a point on the wave: ds metres of crest away from the break, q metres in front of the crest.
   window.shot = (o = {}) => {
@@ -19,13 +20,14 @@ try {
     R.draw({ eye, at, fov: (o.fov ?? 55) * Math.PI / 180, waveX, center: -z, time: o.time ?? 20, exposure: o.exposure }, canvas.width, canvas.height, o.scale ?? 1)
     R.gl.finish(); return { x, z, s, err: R.gl.getError() }
   }
+  const dressed = o => ({ board: find('board', o.board) ?? find('board', 'mat-thuyen'), outfit: find('outfit', o.outfit), extras: (o.extras ?? []).map(id => find('extra', id)) })
   // Lets the autopilot ride for some seconds, then draws what the chase camera sees.
   window.ride = async (seconds, o = {}) => {
     const { newRide, step } = await import('../src/ride.js'), { pilot } = await import('../src/pilot.js'), { createCamera } = await import('../src/camera.js'), { createPose } = await import('../src/pose.js'), { createDrops } = await import('../src/spray.js')
     const r = window.r = newRide(w), cam = window.cam = Object.assign(createCamera(), { front: !!o.front }), pose = window.pose = createPose(), drops = window.drops = createDrops(); R.wake.clear()
     for (let i = 0; i < seconds * 60; i++) {
       const events = []; for (let k = 0; k < 2; k++) { step(r, (o.keys ?? pilot)(r), 1 / 120); events.push(...r.events) }
-      cam.update(r, 1 / 60); pose.update(r, 1 / 60); drops.update(r, pose, events, 1 / 60); if (i > seconds * 60 - 400) R.wake.update(mark(), [0, 0], 1 / 60)
+      cam.update(r, 1 / 60); pose.update(r, 1 / 60); drops.update(r, pose, events, 1 / 60); R.rig.update(pose, dressed(o), 1 / 60); if (i > seconds * 60 - 400) R.wake.update(mark(), [0, 0], 1 / 60)
     }
     draw(o); return { t: r.t, state: r.state, ahead: r.ahead, covered: r.covered, height: r.height, air: r.air, yaw: r.yaw, eye: cam.view.eye.map(v => +v.toFixed(2)) }
   }
@@ -34,12 +36,12 @@ try {
   window.draw = (o = {}) => {
     const v = { ...cam.view, up: cam.view.up }
     if (o.look) { const [d, a, h] = o.look, k = a * Math.PI / 180; v.at = [r.x, r.y + .75, r.z]; v.eye = [r.x + d * Math.cos(k), r.y + h, r.z + d * Math.sin(k)]; v.up = [0, 1, 0]; v.fov = (o.fov ?? 40) * Math.PI / 180 }
-    R.draw({ ...v, ...o.view, waveX: r.waveX, center: -r.z, time: r.t, exposure: o.exposure, pose, gear: { board: find('board', o.board), outfit: find('outfit', o.outfit) }, drops, rest: [r.gx, r.gz], mark: mark(), dt: 1 / 60 }, canvas.width, canvas.height, o.scale ?? 1)
+    R.draw({ ...v, ...o.view, waveX: r.waveX, center: -r.z, time: r.t, exposure: o.exposure, pose, gear: dressed(o), drops, rest: [r.gx, r.gz], mark: mark(), dt: 1 / 60 }, canvas.width, canvas.height, o.scale ?? 1)
   }
   // The shop: shop({ board: 'men-lam', outfit: 'ba-ba', aisle: 'board', turn: 1, seconds: 2 })
   window.shop = async (o = {}) => {
-    const { createShowroom } = await import('../src/showroom.js'), { aside, lens } = await import('../src/camera.js'), room = createShowroom(), w = innerWidth, h = innerHeight, gear = { board: find('board', o.board) ?? find('board', 'mat-thuyen'), outfit: find('outfit', o.outfit) }
-    room.open(300); room.turn(o.turn ?? 0); for (let t = 0; t < (o.seconds ?? 2); t += 1 / 60) room.update(1 / 60, { board: gear.board, aisle: o.aisle ?? 'outfit', w, h })
+    const { createShowroom } = await import('../src/showroom.js'), { aside, lens } = await import('../src/camera.js'), room = createShowroom(), w = innerWidth, h = innerHeight, gear = dressed(o)
+    room.open(300); room.turn(o.turn ?? 0); for (let t = 0; t < (o.seconds ?? 2); t += 1 / 60) { room.update(1 / 60, { ...gear, aisle: o.aisle ?? 'outfit', w, h }); R.rig.update(room.pose, gear, 1 / 60) }
     const v = { ...room.view, ...(o.close >= 0 && { eye: room.view.eye.map((x, i) => room.pose.joints[o.close * 3 + i] + (x - room.view.at[i]) * (o.near ?? 0.25)), at: [0, 1, 2].map(i => room.pose.joints[o.close * 3 + i]) }) }
     R.draw({ ...v, fov: lens(v.fov, w, h), shift: o.close >= 0 ? [0, 0] : aside('shop', false, w, h), waveX: 300, center: 50, time: 20 + (o.seconds ?? 2), exposure: o.exposure, pose: room.pose, gear, ...o.view }, canvas.width, canvas.height, o.scale ?? 1)
   }

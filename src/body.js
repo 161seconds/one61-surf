@@ -92,6 +92,12 @@ function shapes() {
   })
 }
 
+export const PARTS = shapes()                                   // { id: the bone that carries it, at(x, y, z): metres to its skin, less than 0 inside }
+const MELT = 75
+// Metres from a point to the skin of all these parts melted together.
+const melted = parts => (x, y, z) => { let sum = 1e-30; for (const p of parts) sum += Math.exp(-MELT * p.at(x, y, z)); return -Math.log(sum) / MELT }
+export const skinAt = melted(PARTS)
+
 // Board shorts: a loose sleeve round each thigh with a clean hem. Long trousers hang on the leg inside it instead (bare).
 const HEM = 0.66, dirL = norm(sub(B.knL, B.hipL)), dirR = flip(dirL)
 function shorts(x, y, z) {
@@ -101,11 +107,11 @@ function shorts(x, y, z) {
   return Math.max(tube, t - HEM * LENGTH.thigh, -0.03 - t)
 }
 
-const CELL = 0.0125, LOW = [-0.7, -0.06, -0.2], SIZE = [113, 150, 40], MELT = 75
+const CELL = 0.0125, LOW = [-0.7, -0.06, -0.2], SIZE = [113, 150, 40]
 let cached = null
 export function bodyMesh() {
   if (cached) return cached
-  const [nx, ny, nz] = SIZE, parts = shapes(), d = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => (k * ny + j) * nx + i
+  const [nx, ny, nz] = SIZE, parts = PARTS, d = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => (k * ny + j) * nx + i
   // Blocks far from the skin are filled with one value; near it only the shapes within reach are evaluated.
   const K = 4, diag = K * CELL * 0.87, near = new Float64Array(parts.length)
   for (let c = 0; c < nz; c += K) for (let b = 0; b < ny; b += K) for (let a = 0; a < nx; a += K) {
@@ -113,12 +119,11 @@ export function bodyMesh() {
     let least = 1; for (let i = 0; i < parts.length; i++) least = Math.min(least, near[i] = parts[i].at(x, y, z))
     const all = Math.min(least, shorts(x, y, z)), far = all > diag + 0.04 ? 1 : all < -diag - 0.03 ? -1 : 0
     if (far > 0) { a += K * Math.floor(Math.max(0, all * 0.7 - diag - 0.04) / (K * CELL)); continue }   // open air: leap ahead
-    const list = far ? [] : parts.filter((_, i) => near[i] < Math.max(least, 0) + 2 * diag + 0.04)
+    const depth = far ? null : melted(parts.filter((_, i) => near[i] < Math.max(least, 0) + 2 * diag + 0.04))
     for (let k = c; k < Math.min(c + K, nz); k++) for (let j = b; j < Math.min(b + K, ny); j++) for (let i = a; i < Math.min(a + K, nx); i++) {
       if (far) { d[id(i, j, k)] = far; continue }
       const px = LOW[0] + i * CELL, py = LOW[1] + j * CELL, pz = LOW[2] + k * CELL
-      let sum = 1e-30; for (const p of list) sum += Math.exp(-MELT * p.at(px, py, pz))
-      d[id(i, j, k)] = Math.min(-Math.log(sum) / MELT, shorts(px, py, pz))
+      d[id(i, j, k)] = Math.min(depth(px, py, pz), shorts(px, py, pz))
     }
   }
   // Surface nets: one vertex per cell the skin passes through, one quad per grid edge it crosses.
@@ -162,8 +167,7 @@ export function bodyMesh() {
     weights[i * 4] += left
   }
   // The same skin with the shorts taken off: their points sink to the leg along the slope of its distance field.
-  const bare = new Float32Array(pos), bareNrm = new Float32Array(nrm), legs = parts.filter(p => /pelvis|spine|thigh|shin/.test(BONES[p.id]))
-  const depth = (x, y, z) => { let sum = 1e-30; for (const p of legs) sum += Math.exp(-MELT * p.at(x, y, z)); return -Math.log(sum) / MELT }
+  const bare = new Float32Array(pos), bareNrm = new Float32Array(nrm), depth = melted(parts.filter(p => /pelvis|spine|thigh|shin/.test(BONES[p.id])))
   const slope = (x, y, z, d) => norm([depth(x + 0.002, y, z) - d, depth(x, y + 0.002, z) - d, depth(x, y, z + 0.002) - d])
   for (let i = 0; i < n; i++) {
     let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], d = 0, s = null

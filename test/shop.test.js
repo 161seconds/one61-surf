@@ -23,7 +23,7 @@ test('picking what is already owned puts it on for good, whatever was being trie
   const { locker, fitting } = withCoins(200); fitting.pick('board', 'la-chuoi'); fitting.buy('board'); fitting.pick('board', 'rong-ly'); fitting.pick('board', 'mat-thuyen')
   assert.equal(fitting.on.board.id, 'mat-thuyen'); fitting.leave(); assert.equal(locker.wearing.board.id, 'mat-thuyen')
 })
-test('nonsense picks are ignored', () => { const { fitting } = withCoins(0); fitting.pick('board', 'nothing'); fitting.pick('hats', 'non-la'); assert.deepEqual(Object.keys(fitting.on), ['board', 'outfit']); assert.equal(fitting.on.board.id, 'mat-thuyen'); assert.equal(fitting.buy('board'), false); assert.equal(fitting.buy('hats'), false) })
+test('nonsense picks are ignored', () => { const { fitting } = withCoins(0); fitting.pick('board', 'nothing'); fitting.pick('hats', 'non-la'); fitting.pick('extra', 'nothing'); assert.deepEqual(Object.keys(fitting.on), ['board', 'outfit', 'extras']); assert.equal(fitting.on.board.id, 'mat-thuyen'); assert.deepEqual(fitting.on.extras, []); for (const kind of ['board', 'extra', 'hats']) assert.equal(fitting.buy(kind), false) })
 
 test('the button names the price, or how much is missing, and goes once it is paid for', () => {
   const { locker, fitting } = withCoins(200)
@@ -34,4 +34,30 @@ test('the tag says what is worn, what is owned and what the rest cost', () => {
   const { locker, fitting } = withCoins(200), say = id => tag('board', find('board', id), locker)
   assert.deepEqual(['mat-thuyen', 'la-chuoi', 'rong-ly'].map(say), ['Đang dùng', '200', '800']); fitting.pick('board', 'la-chuoi'); assert.equal(say('la-chuoi'), '200', 'only tried on')
   fitting.buy('board'); assert.deepEqual(['mat-thuyen', 'la-chuoi', 'rong-ly'].map(say), ['Đã có', 'Đang dùng', '800'])
+})
+
+// Extras go on and come off one by one, and as many as wanted at a time.
+const extras = fitting => fitting.on.extras.map(a => a.id)
+test('several extras can be tried on together and are forgotten on the way out', () => {
+  const { locker, fitting } = withCoins(1000); assert.equal(fitting.card('extra'), null, 'nothing picked yet'); for (const id of ['non-la', 'khan-ran', 'phao-vit']) fitting.pick('extra', id)
+  assert.deepEqual(extras(fitting), ['khan-ran', 'non-la', 'phao-vit']); assert.equal(fitting.card('extra').id, 'phao-vit'); assert.equal(locker.coins, 1000); fitting.leave(); assert.deepEqual(extras(fitting), []); assert.equal(fitting.card('extra'), null)
+})
+test('a second pick takes an extra off; one that is only tried on tells its price first', () => {
+  const { fitting } = withCoins(1000); fitting.pick('extra', 'non-la'); fitting.pick('extra', 'non-la'); assert.deepEqual(extras(fitting), []); assert.equal(fitting.card('extra').id, 'non-la', 'the card still talks about it')
+  fitting.pick('extra', 'non-la'); fitting.pick('extra', 'kinh-den'); fitting.pick('extra', 'non-la'); assert.deepEqual(extras(fitting), ['kinh-den', 'non-la'], 'still on, ready to be bought'); assert.equal(fitting.card('extra').id, 'non-la')
+  fitting.pick('extra', 'non-la'); assert.deepEqual(extras(fitting), ['kinh-den'])
+})
+test('an extra is bought from the card and stays on, what else is being tried stays too', () => {
+  const { locker, fitting, saved } = withCoins(300); fitting.pick('extra', 'kinh-den'); fitting.pick('extra', 'non-la'); assert.equal(fitting.buy('extra'), true); assert.equal(locker.coins, 150); assert.deepEqual(saved().extras, ['non-la']); assert.deepEqual(extras(fitting), ['kinh-den', 'non-la'])
+  assert.equal(fitting.buy('extra'), false, 'bought twice'); assert.equal(locker.coins, 150); fitting.leave(); assert.deepEqual(extras(fitting), ['non-la'])
+})
+test('buying puts on what was just taken off', () => { const { fitting } = withCoins(300); fitting.pick('extra', 'non-la'); fitting.pick('extra', 'non-la'); assert.equal(fitting.buy('extra'), true); assert.deepEqual(extras(fitting), ['non-la']) })
+test('an extra that is owned goes on and off with every pick, and stays that way', () => {
+  const { locker, fitting } = withCoins(300); fitting.pick('extra', 'non-la'); fitting.buy('extra'); fitting.pick('extra', 'kinh-den'); fitting.pick('extra', 'non-la'); assert.deepEqual(extras(fitting), ['kinh-den'], 'off at once, whatever the card showed'); assert.deepEqual(locker.wearing.extras, [])
+  fitting.pick('extra', 'non-la'); fitting.leave(); assert.deepEqual(extras(fitting), ['non-la'])
+})
+test('without enough coins an extra stays on for another look only', () => { const { locker, fitting } = withCoins(149); fitting.pick('extra', 'non-la'); assert.equal(fitting.buy('extra'), false); assert.deepEqual(extras(fitting), ['non-la']); assert.equal(locker.coins, 149); assert.deepEqual(locker.wearing.extras, []) })
+test('the tag of an extra says whether it is worn, owned or for sale', () => {
+  const { locker, fitting } = withCoins(300), say = id => tag('extra', find('extra', id), locker); fitting.pick('extra', 'non-la'); assert.equal(say('non-la'), '150', 'only tried on'); fitting.buy('extra'); assert.deepEqual(['non-la', 'phao-vit'].map(say), ['Đang dùng', '350'])
+  fitting.pick('extra', 'non-la'); assert.equal(say('non-la'), 'Đã có'); assert.deepEqual(offer('extra', find('extra', 'phao-vit'), locker), { text: 'Còn thiếu 200 xu', enough: false }); assert.equal(offer('extra', find('extra', 'non-la'), locker), null)
 })
