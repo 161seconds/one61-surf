@@ -6,8 +6,8 @@ import { makeSwell } from './wave.js'
 
 const AISLES = { board: 'Ván', outfit: 'Quần áo', extra: 'Phụ kiện', scene: 'Phong cảnh' }, LONGEST = Math.max(...SHELVES.board.map(b => b.shape.half))
 const PX = 200                                                      // pixels to a metre in the pictures on the shelves
-// Width and height of the picture of an article, in metres; extras are all shown equally large, and so are the postcards of the places.
-const sizeOf = (kind, { look }) => kind === 'board' ? [0.62, 2 * LONGEST] : kind === 'extra' ? [1.2, 1.2] : kind === 'scene' ? [1.5, 2.25] : look.leg < SHORTS ? [1.16, 1.5] : [0.8, 0.96]
+// Width and height of the picture of an article, in metres; extras are all shown equally large, so are the postcards of the places, and a basket boat stands further back than the boards.
+const sizeOf = (kind, { look, shape }) => kind === 'board' ? shape.deep ? [1, 1] : [0.62, 2 * LONGEST] : kind === 'extra' ? [1.2, 1.2] : kind === 'scene' ? [1.5, 2.25] : look.leg < SHORTS ? [1.16, 1.5] : [0.8, 0.96]
 const number = new Intl.NumberFormat('vi-VN')
 
 // What the surfer has on: what the player owns and wears, and over it what is only being tried.

@@ -14,7 +14,7 @@ test('every article has its own name, a word about it and a fair price; one boar
   assert.equal(new Set(all.map(a => a.id)).size, all.length); assert.equal(new Set(all.map(a => a.name)).size, all.length)
   for (const a of all) { assert.ok(/^[a-z0-9-]+$/.test(a.id) && a.name && a.say.length > 10 && Number.isInteger(a.price), a.id); assert.ok(a.say.length <= 70, `${a.id}: ${a.say.length} letters do not fit on two lines of the card`) }
   for (const [kind, shelf] of Object.entries(SHELVES)) { assert.equal(shelf[0].price === 0, kind !== 'extra', kind); assert.ok(shelf.slice(1).every((a, i) => a.price > shelf[i].price), `${kind}: dearer from left to right`) }
-  assert.ok(BOARDS.length === 6 && BOARDS.slice(1).every(b => b.price >= 200 && b.price <= 800)); assert.ok(OUTFITS.length === 7 && OUTFITS[1].price === 40); assert.ok(EXTRAS.length === 5 && EXTRAS.every(a => a.price >= 40 && a.price <= 400)); assert.equal(SHELVES.scene, SCENES)
+  assert.ok(BOARDS.length === 7 && BOARDS.slice(1, 6).every(b => b.price >= 200 && b.price <= 800)); assert.equal(BOARDS[6].id, 'thung-chai'); assert.ok(all.every(a => a === BOARDS[6] || a.price < BOARDS[6].price), 'the basket boat is the dearest thing in the shop'); assert.ok(OUTFITS.length === 7 && OUTFITS[1].price === 40); assert.ok(EXTRAS.length === 5 && EXTRAS.every(a => a.price >= 40 && a.price <= 400)); assert.equal(SHELVES.scene, SCENES)
 })
 test('every outfit is cut to fit the body it is drawn on', () => {
   const inside = (v, a, b) => v >= a && v <= b

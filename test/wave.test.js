@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeSwell, depthAt, surface, contact, section, crestX, restAt, SPACING } from '../src/wave.js'
+import { makeSwell, depthAt, surface, contact, section, crestX, restAt, spotAt, SPACING } from '../src/wave.js'
+import { SCENES } from '../src/scenes.js'
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`)
 const sea = { swell: 4.3, angle: 56, slope: 0.14 }
@@ -126,4 +127,11 @@ test('the face tilts toward the beach and along the direction of travel', () => 
   const w = makeSwell(calm), c = {}, p = {}, [x, z] = restAt(w, w.breakS + 5, 3, 0)
   surface(w, x, z, 0, p); contact(w, p.x, p.y, p.z, 0, x, z, c)
   assert.ok(c.nz > 0.1 && c.nx > 0.1, `normal ${c.nx.toFixed(2)}, ${c.nz.toFixed(2)}`)
+})
+
+test('a point given by its time from the break and its place on the face is found again on any wave', () => {
+  for (const { sea } of SCENES) for (const tau of [-6, -1.5, 0.4]) for (const share of [-0.6, 0.2, 1.4]) for (const waveX of [0, 333]) {
+    const w = makeSwell(sea), q = share * w.section(w.breakS), [x, z] = spotAt(w, tau, q, waveX), s = surface(w, x, z, waveX, {})
+    assert.ok(Math.abs(s.tau - tau) < 0.05, `${s.tau} s instead of ${tau}`); assert.ok(Math.abs(s.q - q) < 0.05, `${s.q} m instead of ${q}`)
+  }
 })

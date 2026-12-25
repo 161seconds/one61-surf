@@ -26,22 +26,24 @@ export const SHOTS = [
   { name: 'palms', seconds: 9, fov: 0.62, lead: 6, place: (r, start) => { const x = start.palms ??= clearing(start.x + 44, 58); return [x, landHeight(x, 58) + 3.4, 58] } },
 ]
 
-export function createDirector({ still = false } = {}) {
+export function createDirector({ still = false, shots = SHOTS } = {}) {
   const chase = createCamera({ still }), own = { eye: [0, 0, 0], at: [0, 0, 0], up: [0, 1, 0], fov: 1 }
   const mid = [0, 0, 0]                       // the rider's place, softened
   let i = 0, t = 0, start = null, lift = 0
   const director = {
-    get name() { return SHOTS[i].name },
-    get view() { return SHOTS[i].place ? own : chase.view },
-    reset() { i = 0; start = null },
+    get name() { return shots[i].name },
+    get view() { return shots[i].place ? own : chase.view },
+    set aspect(wide) { chase.aspect = wide },
+    // Shot n begins with the next picture.
+    reset(n = 0) { i = n; start = null },
     update(r, dt) {
       let cut = !start
-      if (!cut && t > SHOTS[i].seconds) { if (!still) i = (i + 1) % SHOTS.length; cut = true }
-      if (cut) { t = 0; start = { x: r.x, z: r.z }; chase.reset() }
+      if (!cut && t > shots[i].seconds) { if (!still) i = (i + 1) % shots.length; cut = true }
+      if (cut) { t = 0; start = { x: r.x, z: r.z }; chase.front = !!shots[i].front; chase.reset() }
       t += dt
-      const shot = SHOTS[i]
+      const shot = shots[i]
       if (!shot.place) return chase.update(r, dt)
-      const k = cut ? 1 : ease(dt, 0.18), [ax, az] = anchor(r), now = [r.x - ax, r.y, r.z - az]
+      const k = cut ? 1 : ease(dt, shot.soft ?? 0.18), [ax, az] = anchor(r), now = [r.x - ax, r.y, r.z - az]
       for (let n = 0; n < 3; n++) mid[n] += (now[n] - mid[n]) * k
       const soft = { ...r, x: mid[0] + ax, y: mid[1], z: mid[2] + az }, eye = shot.place(soft, start, t)
       if (eye[2] < 0) {                       // over the sea: stay clear of the water, or bob on it

@@ -1,4 +1,4 @@
-// What the player keeps between visits: shell coins, what they bought, what they wear, where they surf, the camera they like.
+// What the player keeps between visits: shell coins, what they bought, what they wear, where they surf, the jobs for the next ride, the camera they like, whether there is music.
 import { EXTRAS, SHELVES, find } from './gear.js'
 
 export const RATE = 100                                            // points from tricks that make one coin
@@ -6,13 +6,15 @@ export const RATE = 100                                            // points fro
 const record = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, names = v => Array.isArray(v) ? [...new Set(v.filter(id => typeof id === 'string'))] : []
 // A save may be damaged or come from a later version of the game: what cannot be right is dropped, what is only unknown stays.
 function mend(raw) {
-  const { coins, owned, wear, extras, front } = record(raw)
+  const { coins, owned, wear, extras, tasks, front, music } = record(raw)
   return {
     coins: Number.isSafeInteger(coins) && coins > 0 ? coins : 0,
     owned: names(owned),
     wear: Object.fromEntries(Object.entries(record(wear)).filter(([, id]) => typeof id === 'string')),
     extras: names(extras),
+    tasks: names(tasks),
     front: front === true,
+    music: music !== false,
   }
 }
 
@@ -32,9 +34,14 @@ export function createLocker(store) {
     has,
     get coins() { return now.coins },
     get wearing() { return { board: worn('board'), outfit: worn('outfit'), scene: worn('scene'), extras: EXTRAS.filter(({ id }) => has('extra', id) && now.extras.includes(id)) } },
+    get tasks() { return now.tasks },
+    // Pays for a job that is done and notes what comes after it.
+    settle(coins, tasks) { change(old => ({ coins: old.coins + coins, tasks })) },
     get front() { return now.front }, set front(on) { change(() => ({ front: !!on })) },
-    earn(points) {
-      const coins = Number.isFinite(points) ? Math.max(0, Math.floor(points / RATE)) : 0
+    get music() { return now.music }, set music(on) { change(() => ({ music: !!on })) },
+    // Points from tricks are changed into coins, shells caught on the wave are coins already.
+    earn(points, shells = 0) {
+      const coins = (Number.isFinite(points) ? Math.max(0, Math.floor(points / RATE)) : 0) + (Number.isSafeInteger(shells) && shells > 0 ? shells : 0)
       if (coins) change(old => ({ coins: old.coins + coins }))
       return coins
     },

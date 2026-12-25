@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { DEFAULTS, LIP_Q, contact, crestFrame, crestX, curtainAt, dropTime, makeSwell, surface } from '../src/wave.js'
 import { newRide, retune, step } from '../src/ride.js'
 import { createDirector } from '../src/shots.js'
-import { createCamera, waterAt } from '../src/camera.js'
+import { createCamera, lens, waterAt } from '../src/camera.js'
+import { lookAt, mul, perspective } from '../src/math.js'
+import { J } from '../src/body.js'
+import { createPose } from '../src/pose.js'
 import { pilot } from '../src/pilot.js'
 
 const FRAME = 1 / 60, NONE = { steer: 0, pump: 0, stall: 0, jump: 0 }
@@ -48,6 +51,21 @@ for (const [from, make] of [['behind', createCamera], ['the front', fromFront]])
     }
   })
 }
+
+// Beginners hold a key and see what happens; whatever that is, they must see it, on a wide screen and on a tall phone.
+const HELD = { nothing: {}, right: { steer: 1 }, 'half right': { steer: 0.5 }, left: { steer: -1 }, 'right and up': { steer: 1, pump: 1 }, 'left and up': { steer: -1, pump: 1 }, down: { stall: 1 }, 'left and right in turn': r => ({ ...NONE, steer: Math.sin(r.t * 2.2) > 0 ? 1 : -1 }), 'right in the middle of a good ride': r => r.t < 6 ? pilot(r) : { ...NONE, steer: 1 }, 'the right keys': pilot }
+for (const [from, make] of [['behind', createCamera], ['the front', fromFront]]) for (const [name, keys] of Object.entries(HELD)) test(`from ${from}, holding ${name}: the rider never leaves the picture and is never right in the lens`, () => {
+  for (const sea of [{}, { slope: 0.24, swell: 5.2 }, { slope: 0.07, swell: 3.4 }]) for (const [wide, high] of [[1600, 900], [390, 844]]) {
+    const r = newRide(makeSwell(sea)), cam = make(), pose = createPose(); cam.aspect = wide / high; let gone = 0, near = 99
+    while (r.t < 20) {
+      for (let i = 0; i < 2; i++) step(r, typeof keys === 'function' ? keys(r) : { ...NONE, ...keys }, FRAME / 2)
+      if (r.state !== 'ride') break; pose.update(r, FRAME); const p = [0, 1, 2].map(k => pose.joints[J.chest * 3 + k]); cam.update(r, FRAME, p)
+      const { eye, at, up, fov } = cam.view, m = mul(perspective(lens(fov, wide, high), wide / high, 0.1, 1e4), lookAt(eye, at, up)), [x, y, depth] = [0, 1, 3].map(k => m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k])
+      near = Math.min(near, Math.hypot(...p.map((v, k) => v - eye[k]))); if (depth < 1 || Math.abs(x) > 0.7 * depth || Math.abs(y) > 0.9 * depth) gone += FRAME
+    }
+    const where = `${JSON.stringify(sea)} at ${wide}x${high}`; assert.ok(gone < 0.1, `out of sight for ${gone.toFixed(1)} s, ${where}`); assert.ok(near > 1.6, `${near.toFixed(1)} m from the lens, ${where}`)
+  }
+})
 
 // The player drags the seabed as fast as they like; the sea follows within a second or so.
 for (const [name, make] of [['the chase camera', createCamera], ['the camera in front', fromFront], ['every title camera', createDirector]]) for (const [from, to] of [[{ slope: 0.06, swell: 5.4 }, { slope: 0.26 }], [{ slope: 0.26, swell: 5.4 }, { slope: 0.06, swell: 3.2 }], [{ angle: 50 }, { angle: 62 }]]) {

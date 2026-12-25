@@ -4,8 +4,8 @@ import { depthAt, makeSwell } from '../src/wave.js'
 import { newRide, step } from '../src/ride.js'
 import { pilot } from '../src/pilot.js'
 import { BIND, BONES, J, bodyMesh, boneMatrices } from '../src/body.js'
-import { boardMesh, outline, widthAt } from '../src/board.js'
-import { BOARDS } from '../src/gear.js'
+import { boardMesh, manner, outline, widthAt } from '../src/board.js'
+import { BOARDS, find } from '../src/gear.js'
 import { createPose } from '../src/pose.js'
 import { waterAt } from '../src/camera.js'
 import { landHeight } from '../src/beach.js'
@@ -14,6 +14,7 @@ import { SCENES } from '../src/scenes.js'
 const DT = 1 / 120
 const at = (joints, i) => [joints[i * 3], joints[i * 3 + 1], joints[i * 3 + 2]]
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+const BASKET = find('board', 'thung-chai'), PLANKS = BOARDS.filter(b => b !== BASKET)
 const LIMBS = [['shL', 'elL'], ['elL', 'wrL'], ['shR', 'elR'], ['elR', 'wrR'], ['hipL', 'knL'], ['knL', 'anL'], ['hipR', 'knR'], ['knR', 'anR']]
 
 function closed(index) {
@@ -71,15 +72,23 @@ test('in the pose it was modelled in, no bone moves', () => {
   }
 })
 
-for (const { name, shape } of BOARDS) test(`${name} is a closed hull that would float, with room for both feet and its fins under water`, () => {
+for (const { name, shape } of PLANKS) test(`${name} is a closed hull that would float, with room for both feet and its fins under water`, () => {
   const m = boardMesh(shape), { half } = shape
   assert.ok(closed(m.index.slice(0, m.hull)), 'the hull leaks')
   const v = volume(m.pos, m.index.slice(0, m.hull)) * 1000
   assert.ok(v > 26 && v < 75, `volume ${v.toFixed(1)} litres`)
   for (let i = 0; i < m.pos.length; i += 3) { assert.ok(Math.abs(m.pos[i]) <= half + 1e-6 && Math.abs(m.pos[i + 2]) <= shape.width + 1e-6); assert.ok(Number.isFinite(m.nrm[i]) && Math.abs(Math.hypot(m.nrm[i], m.nrm[i + 1], m.nrm[i + 2]) - 1) < 1e-3) }
-  // The rider stands 31 cm in front of the middle and 42 cm behind it (pose.js), feet across the board.
-  for (const x of [0.31, -0.42]) { const w = widthAt(shape, x); assert.ok(w > 0.2, `only ${(w * 200).toFixed(0)} cm wide at ${x}`) }
+  // The feet stand across the board.
+  for (const x of manner(shape).feet) { const w = widthAt(shape, x); assert.ok(w > 0.2, `only ${(w * 200).toFixed(0)} cm wide at ${x}`) }
   const rest = [...m.index.slice(m.hull)]; assert.ok(rest.length > 0); for (const [x, z] of shape.fins) { assert.ok(Math.abs(z) < widthAt(shape, x) - 0.02, `a fin at ${x} sticks out sideways`); assert.ok(rest.some(i => Math.abs(m.pos[i * 3] - x) < 0.2 && m.pos[i * 3 + 1] < -0.06), `no fin at ${x}`) }
+})
+// The inside of the basket as [distance from the middle, height], from the middle of the floor to the rim.
+const inside = m => { const all = new Map(); for (let i = 0; i < m.pos.length; i += 3) { const r = Math.hypot(m.pos[i], m.pos[i + 2]), up = m.nrm[i + 1], out = (m.pos[i] * m.nrm[i] + m.pos[i + 2] * m.nrm[i + 2]) / (r || 1); if (r < 1e-6 ? up > 0 : out < -0.2 || up > 0.8 && r < 0.6) all.set(r.toFixed(4), [r, m.pos[i + 1]]) } return [...all.values()].sort((a, b) => a[0] - b[0]) }
+test('the basket boat is a round, closed bowl of bamboo that would float', () => {
+  const m = boardMesh(BASKET.shape), { half, width, deep } = BASKET.shape; assert.equal(half, width); assert.ok(closed(m.index), 'it leaks'); const v = volume(m.pos, m.index) * 1000; assert.ok(v > 40 && v < 100, `volume ${v.toFixed(1)} litres`)
+  let top = 0; for (let i = 0; i < m.pos.length; i += 3) { top = Math.max(top, m.pos[i + 1]); assert.ok(Math.hypot(m.pos[i], m.pos[i + 2]) <= half + 1e-6); assert.ok(m.pos[i + 1] > -0.03); assert.ok(Math.abs(Math.hypot(m.nrm[i], m.nrm[i + 1], m.nrm[i + 2]) - 1) < 1e-3) }
+  assert.ok(Math.abs(top - deep) < 0.03, `rim at ${top}`); const floor = inside(m); assert.ok(floor.length > 6); for (const [r, y] of floor) if (r < 0.42) assert.ok(y > 0.025 && y < 0.055, `the floor is ${y} m high ${r} m from the middle`)
+  for (let i = 1; i < floor.length && floor[i][0] < 0.73; i++) assert.ok(floor[i][1] >= floor[i - 1][1] - 1e-9, 'the sides rise all the way up to the hoop')
 })
 test('the outline drawn in the shop is the edge of the board itself', () => {
   for (const { id, shape } of BOARDS) {
@@ -89,8 +98,8 @@ test('the outline drawn in the shop is the edge of the board itself', () => {
   }
 })
 
-test('through a whole ride the limbs keep their length and both feet stay on the board', () => {
-  const w = makeSwell(), r = newRide(w), pose = createPose()
+for (const board of [BOARDS[0], BASKET]) test(`through a whole ride the limbs keep their length and both feet stay on the board: ${board.name}`, () => {
+  const w = makeSwell(), r = newRide(w, { board }), pose = createPose()
   for (let i = 0; i < 80 / DT; i++) {
     step(r, pilot(r), DT)
     if (i % 2) continue
@@ -110,6 +119,30 @@ test('through a whole ride the limbs keep their length and both feet stay on the
   }
 })
 
+test('whoever rides the basket boat stands inside it, no limb goes through its side and no water comes over the rim', () => {
+  const wall = inside(boardMesh(BASKET.shape)), room = y => { const i = wall.findIndex(p => p[1] >= y); return i < 0 ? 9 : i ? wall[i - 1][0] + (wall[i][0] - wall[i - 1][0]) * (y - wall[i - 1][1]) / (wall[i][1] - wall[i - 1][1]) : 0 }, { half, deep } = BASKET.shape
+  for (const [sea, stall] of [[{}, 0], [{}, 1], [{ swell: 5, slope: 0.22 }, 0], [{ swell: 3.4, slope: 0.1 }, 0]]) {
+    const w = makeSwell(sea), r = newRide(w, { board: BASKET }), pose = createPose(); let tight = 9, looks = 0, over = 0, wet = 0
+    for (let i = 0; i < 40 / DT && r.state === 'ride'; i++) {
+      step(r, { ...pilot(r), ...stall && { steer: 0, stall: +(i % 400 < 200), jump: 0 } }, DT); if (i % 2) continue; pose.update(r, DT * 2); if (i % 8 || r.t < 0.3 || r.state !== 'ride') continue
+      const { pos, fwd, up, right } = pose.board, seen = p => { const d = p.map((x, k) => x - pos[k]), on = v => d[0] * v[0] + d[1] * v[1] + d[2] * v[2]; return [Math.hypot(on(fwd), on(right)), on(up)] }
+      for (const [a, b] of [['knL', 'anL'], ['knR', 'anR'], ['anL', 'toL'], ['anR', 'toR'], ['hipL', 'knL'], ['hipR', 'knR'], ['elL', 'wrL'], ['elR', 'wrR']]) for (let j = 0; j <= 6; j++) { const [far, high] = seen(at(pose.joints, J[a]).map((x, k) => x + (at(pose.joints, J[b])[k] - x) * j / 6)); if (high > 0.05 && high < deep) tight = Math.min(tight, room(high) - far) }
+      if (r.air) continue; looks++
+      const lowest = (far, high) => Math.min(...Array.from({ length: 16 }, (_, j) => { const a = j * Math.PI / 8, p = pos.map((x, k) => x + fwd[k] * far * Math.cos(a) + right[k] * far * Math.sin(a) + up[k] * high); return p[1] - waterAt(w, p[0], p[2], r.waveX) }))
+      if (lowest(half, deep) < 0.05) over++; if (lowest(0.42, 0.045) < -0.03) wet++
+    }
+    // A hard landing may take a splash of it for a picture or two.
+    assert.ok(tight > 0.05, `a limb is ${(tight * 100).toFixed(1)} cm from the side`); assert.ok(over / looks < 0.004, `over the rim for ${(over / looks * 100).toFixed(1)} % of the ride`); assert.ok(wet / looks < 0.015, `the floor is under water for ${(wet / looks * 100).toFixed(1)} % of the ride`)
+  }
+})
+test('the board never turns by a jerk, not even when a jump comes down crooked', () => {
+  const r = newRide(makeSwell()), pose = createPose(); let was = null, worst = 0, at = 0
+  for (let i = 0; i < 40 / DT; i++) {
+    step(r, pilot(r), DT); if (i % 2) continue
+    pose.update(r, DT * 2); const nose = [...pose.board.fwd]; if (was) { const by = dist(nose, was); if (by > worst) [worst, at] = [by, r.t] } was = nose
+  }
+  assert.ok(worst < 0.3, `turns by ${(worst * 57.3).toFixed(0)}° in one picture at ${at.toFixed(2)} s`)
+})
 test('the rider crouches lower in the tube than on the open face', () => {
   const w = makeSwell(), r = newRide(w), pose = createPose(), tall = { open: [], tube: [] }
   for (let i = 0; i < 60 / DT; i++) {

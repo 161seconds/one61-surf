@@ -26,7 +26,8 @@ const seen = ({ view }, p, { w, h }) => {
 for (const board of BOARDS) test(`${board.name} stands planted in the sand and the surfer beside it holds its rail`, () => {
   for (const seconds of [0.1, 2, 5]) {
     const { pose } = open({ board }, seconds), { half } = board.shape, ground = p => p[1] - landHeight(p[0], p[2])
-    const tail = ground(on(pose, -half, 0, 0)), nose = ground(on(pose, half, 0, 0)); assert.ok(tail < -0.1 && tail > -0.4, `tail ${tail}`); assert.ok(nose > 1.35, `nose ${nose}`)
+    // A basket stands on its rim, open side to the customer; a board is stuck deeper into the sand.
+    const { deep = 0 } = board.shape, tail = ground(on(pose, -half, deep, 0)), nose = ground(on(pose, half, deep, 0)); assert.ok(deep ? tail < -0.01 && tail > -0.12 : tail < -0.1 && tail > -0.4, `tail ${tail}`); assert.ok(nose > 1.35, `nose ${nose}`)
     for (const s of ['L', 'R']) { assert.ok(Math.abs(ground(at(pose, 'an' + s)) - 0.072) < 0.012, `ankle ${ground(at(pose, 'an' + s))}`); assert.ok(ground(at(pose, 'to' + s)) < 0.035 && ground(at(pose, 'to' + s)) > 0.005) }
     // Bones keep their length
     for (const [a, b] of [['shL', 'elL'], ['elL', 'wrL'], ['shR', 'elR'], ['elR', 'wrR'], ['hipL', 'knL'], ['knL', 'anL'], ['hipR', 'knR'], ['knR', 'anR'], ['neck', 'head'], ['chest', 'neck']])
@@ -40,8 +41,8 @@ for (const board of BOARDS) test(`${board.name} stands planted in the sand and t
 for (const size of WINDOWS) for (const aisle of ['board', 'outfit', 'extra']) test(`${size.w}x${size.h}, ${aisle}: what is for sale fills the free part of the window`, () => {
   for (const board of BOARDS) for (const turn of [0, 1.6, 3.1]) {
     const worn = { ...size, aisle, board, extras: aisle === 'extra' ? EXTRAS : [] }, room = open(worn); room.turn(turn); look(room, 2, worn)
-    const { half } = board.shape, crown = at(room.pose, 'head'), from = (n, x, y, z) => at(room.pose, n).map((v, k) => v + [x, y, z][k]); crown[1] += 0.14
-    const marks = aisle === 'board' ? [on(room.pose, half, 0, 0), on(room.pose, -half + 0.35, 0, 0), on(room.pose, 0, 0, board.shape.width), on(room.pose, 0, 0, -board.shape.width)]
+    const { half, width, deep = 0 } = board.shape, crown = at(room.pose, 'head'), from = (n, x, y, z) => at(room.pose, n).map((v, k) => v + [x, y, z][k]); crown[1] += 0.14
+    const marks = aisle === 'board' ? [on(room.pose, half, deep, 0), on(room.pose, -half + 0.35, deep, 0), on(room.pose, 0, deep, width), on(room.pose, 0, deep, -width)]
       : aisle === 'extra' ? [from('head', 0, 0.21, 0), from('head', 0.2, 0.03, 0), from('head', -0.2, 0.03, 0), from('pelvis', 0.31, 0, 0), from('pelvis', -0.31, 0, 0), from('pelvis', 0, 0, -0.31)] : [crown, at(room.pose, 'toL'), at(room.pose, 'toR'), at(room.pose, 'chest')]
     const tall = size.h > size.w, spots = marks.map(p => seen(room, p, size))
     for (const p of spots) { assert.ok(p.front && Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.98, `${board.id} turned ${turn} at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`); assert.ok(tall ? p.y > -0.12 : p.x > -0.06, `${board.id} turned ${turn} is under the words: ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`) }

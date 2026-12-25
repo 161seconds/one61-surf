@@ -1,5 +1,6 @@
 // Drops and mist: where the lip lands, off the crest in the wind, behind the rail in a turn, and all around a fall.
 import { Program, mesh } from './gl.js'
+import { manner } from './board.js'
 import { restAt, surface } from './wave.js'
 import { clamp, random } from './math.js'
 import { SKY_GLSL } from './shaders/common.glsl.js'
@@ -61,15 +62,16 @@ export function createDrops(seed = 11) {
       for (const e of events) {
         if (e.type === 'fall') pool.splash(r.x, r.y + 0.2, r.z, r.vx * 0.5, r.vz * 0.4, 130, 3.6)
         else if (e.type === 'air') pool.splash(r.x, r.y, r.z, r.vx * 0.6, r.vz * 0.6, 46, 2.4)
+        else if (e.type === 'splash') pool.splash(e.x, e.y, e.z, e.vx, e.vz, e.count, e.force)          // a dolphin
       }
       if (r.state !== 'ride' || r.air) return
       // Rail in the water: a fan of drops on the outside of the turn, a thin line of them otherwise.
-      const hard = clamp(Math.abs(r.yawRate) / 2.7, 0, 1.6), fast = clamp(r.speed / 13, 0.3, 1.4), rate = (14 + 300 * hard ** 1.7) * fast * dt, out = -Math.sign(r.yawRate) || 1
+      const hard = clamp(Math.abs(r.yawRate) / 2.7, 0, 1.6), fast = clamp(r.speed / 13, 0.3, 1.4), rate = (14 + 300 * hard ** 1.7) * fast * dt, out = -Math.sign(r.yawRate) || 1, { rail } = manner(r.board?.shape)
       for (let i = 0; i < rate; i++) {
         if (rnd() > rate - i) break
-        const back = any(-0.85, 0.25), v = any(0.4, 1) * (0.6 + 4.4 * hard) * fast, keep = any(0.25, 0.6)
+        const back = any(-0.85, 0.25), edge = out * rail(back), v = any(0.4, 1) * (0.6 + 4.4 * hard) * fast, keep = any(0.25, 0.6)
         pool.fromBoard++
-        pool.add(pos[0] + fwd[0] * back + right[0] * out * 0.22, pos[1] + 0.04, pos[2] + fwd[2] * back + right[2] * out * 0.22,
+        pool.add(...[0, 1, 2].map(k => pos[k] + fwd[k] * back + right[k] * edge + up[k] * 0.04),
           r.vx * keep + right[0] * out * v + up[0] * v * 0.3, r.vy * 0.4 + any(0.4, 1) * (0.8 + 3.1 * hard), r.vz * keep + right[2] * out * v + up[2] * v * 0.3,
           any(0.07, 0.17 + 0.2 * hard), any(0.3, 0.55 + 0.4 * hard), rnd() < 0.25 ? MIST : DROPS)
       }

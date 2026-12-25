@@ -1,11 +1,11 @@
 // Draws the surfer, what they wear and the board, and the little shadow map they cast onto themselves and the water.
 import { BONES, bodyMesh, boneMatrices } from './body.js'
-import { boardMesh } from './board.js'
+import { boardMesh, manner } from './board.js'
 import { GRAIN, PLACES, createRig, extraMesh } from './extras.js'
 import { Program, mesh, target, texture } from './gl.js'
 import { BOARDS, OUTFITS } from './gear.js'
 import { add, dot, lookAt, mix, mul, ortho, perspective, sub } from './math.js'
-import { SHEET, deckSheet } from './paint.js'
+import { SHEET, deckSheet, reachOf } from './paint.js'
 import { SCENES } from './scenes.js'
 import { LAMP_GLSL, SHADOW_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
 import { WAVE_GLSL } from './shaders/wave.glsl.js'
@@ -179,17 +179,17 @@ void main() {
   color = shown(shade(base, N, shine, soft));
 }`
 const DECK = LIGHT + /* glsl */`
-in vec3 vOut; uniform sampler2D uNoise, uDeck; uniform float uHalf;     // the painted sheet: deck above, underside below (paint.js)
+in vec3 vOut; uniform sampler2D uNoise, uDeck; uniform vec2 uHalf;     // the painted sheet: deck above, underside below (paint.js), and how far it reaches along and across
 void main() {
   vec3 p = vBind, N = normalize(vNormal);
-  float t = p.x / uHalf, lie = t > 0. ? .15 * pow(t, 2.6) : .06 * pow(-t, 2.4);
+  float t = p.x / uHalf.x, lie = t > 0. ? .15 * pow(t, 2.6) : .06 * pow(-t, 2.4);
   bool deck = vOut.y > -.3;                               // the paint of the deck wraps round the rail
-  vec2 at = vec2(.5 + .5 * t, .25 + .25 * p.z / ${SHEET.edge});
+  vec2 at = vec2(.5 + .5 * t, .25 + .25 * p.z / uHalf.y); bool woven = uHalf.y > .5;
   vec3 c = pow(textureGrad(uDeck, at + vec2(0., deck ? 0. : .5), dFdx(at), dFdy(at)).rgb, vec3(2.2));
-  float wax = deck ? smoothstep(.75, .2, abs(p.x + .1)) * smoothstep(.2, .1, abs(p.z)) : 0.; wax *= .4 + .6 * texture(uNoise, p.xz * 1.3).r;
+  float wax = deck && !woven ? smoothstep(.75, .2, abs(p.x + .1)) * smoothstep(.2, .1, abs(p.z)) : 0.; wax *= .4 + .6 * texture(uNoise, p.xz * 1.3).r;
   c = mix(c, c * .93 + .05, wax);
   if (p.y < lie - .05) c = vec3(.02, .035, .06);          // fins
-  color = vec4(shade(c, N, mix(1.3, .35, wax), .05), 1.);
+  color = vec4(shade(c, N, woven ? .3 : mix(1.3, .35, wax), .05), 1.);
 }`
 // Every point of an accessory follows two places at once, by the share it was given (extras.js).
 const HANG = LAMP_GLSL + /* glsl */`
@@ -231,6 +231,13 @@ void main() {
   color = shown(c);
 }`
 const NOTHING = 'void main() {}'
+// A surfer made of light and spray: clear in the middle, bright along the edges.
+const GHOST = SKY_GLSL + /* glsl */`
+in vec3 vPos, vNormal; out vec4 color; uniform vec3 uCam; uniform float uFaint;
+void main() {
+  float rim = pow(1. - abs(dot(normalize(vNormal), normalize(uCam - vPos))), 1.3);
+  color = vec4((skyAt(vec3(.2, .8, .2), 6.) * 1.7 + uSunColor * .09 + uGlow * .16) * mix(vec3(.62, .97, .93), vec3(1.), rim), uFaint * mix(.48, 1., rim));
+}`
 const SUN = sunAt(7.2), MORNING = { ...SCENES[0].look, uMist: [0, 1, 0], uSunDir: SUN.dir, uSunColor: SUN.color }      // the light for the pictures on the shelves
 // Their sky is painted, pale below and blue above, so they look the same whatever the place and the hour. It is laid out like the real one: skyUv in common.glsl.js.
 function paintedSky(w, h) {
@@ -261,17 +268,18 @@ export function createTailor(sew, prints) {
 // first: what the surfer wears at the start.
 export function createSurfer(gl, { outfit: first = OUTFITS[0], extras: more = [] } = {}) {
   const trimmings = { extras: [HANG, TRIM], 'extras shadow': [HANG, NOTHING] }, trimmed = () => Object.keys(trimmings).map(name => tailor.get(name)), ready = () => trimmed().every(p => p.ready)
-  const tailor = createTailor(name => new Program(gl, name, ...trimmings[name] ?? [SKIN, BODY(name)]), [...Object.keys(PRINTS), ...Object.keys(trimmings)])
+  const ghostly = { ghost: [SKIN, GHOST], 'ghost board': [PLANK, GHOST] }, later = { ...trimmings, ...ghostly }
+  const tailor = createTailor(name => new Program(gl, name, ...later[name] ?? [SKIN, BODY(name)]), [...Object.keys(ghostly), ...Object.keys(PRINTS), ...Object.keys(trimmings)])
   const deck = new Program(gl, 'board', PLANK, DECK), bodyDark = new Program(gl, 'surfer shadow', SKIN, NOTHING), deckDark = new Program(gl, 'board shadow', PLANK, NOTHING)
   const b = bodyMesh(), morning = { ...MORNING, uSky: texture(gl, 64, 32, 'rgba16f', { data: paintedSky(64, 32), wrap: 'repeatX' }) }
   const skin = mesh(gl, { pos: [0, 3, b.pos], nrm: [1, 3, b.nrm], bones: [2, 4, b.bones], weights: [3, 4, b.weights, { normalized: true }], bare: [4, 3, b.bare], bareNrm: [5, 3, b.bareNrm] }, b.index)
   const paint = texture(gl, SHEET.w, SHEET.h, 'rgba8', { mips: true, aniso: 8 })
   const rig = createRig(), models = {}, model = ({ id }) => models[id] ??= (m => mesh(gl, { pos: [0, 3, m.pos], nrm: [1, 3, m.nrm], tint: [2, 4, m.tint], grain: [3, 3, m.grain], place: [4, 3, m.place] }, m.index))(extraMesh(id))
   let plank = null, board = null, body = tailor.get(first.look.print), worn = first, clothes = dress(first)
-  const depth = texture(gl, SHADOW, SHADOW, 'depth', { shadow: true }), fb = target(gl, [], { depth }), bones = new Float32Array(BONES.length * 12)
+  const depth = texture(gl, SHADOW, SHADOW, 'depth', { shadow: true }), fb = target(gl, [], { depth }), bones = new Float32Array(BONES.length * 12), others = new Float32Array(BONES.length * 12)
   let one = {}, two = {}, three = {}, trims = []
   return {
-    tailor, rig, programs: [body, deck, bodyDark, deckDark, ...more.length ? trimmed() : []], uniforms: { uShadow: depth, uShadowMat: ortho(1, 1, 0, 1), uDeck: paint, uHalf: 1 },
+    tailor, rig, programs: [body, deck, bodyDark, deckDark, ...more.length ? trimmed() : []], uniforms: { uShadow: depth, uShadowMat: ortho(1, 1, 0, 1), uDeck: paint, uHalf: [1, 1], uSkirt: manner().skirt },
     // gear: the board, the clothes and the extras, as listed in gear.js. Changing the board paints it, which takes a moment; the rest goes on when its program is ready.
     wear({ board: next = BOARDS[0], outfit = OUTFITS[0], extras = [] } = {}) {
       if (outfit !== worn && tailor.get(outfit.look.print).ready) { worn = outfit; clothes = dress(outfit); body = tailor.get(outfit.look.print) }
@@ -280,7 +288,7 @@ export function createSurfer(gl, { outfit: first = OUTFITS[0], extras: more = []
       if (next === board) return
       const d = boardMesh(next.shape); board = next; plank?.free()
       plank = mesh(gl, { pos: [0, 3, d.pos], nrm: [1, 3, d.nrm] }, d.index)
-      this.uniforms.uHalf = next.shape.half; paint.update(deckSheet(next)); paint.mipmap()
+      this.uniforms.uHalf = [next.shape.half, reachOf(next.shape)]; this.uniforms.uSkirt = manner(next.shape).skirt; paint.update(deckSheet(next)); paint.mipmap()
     },
     // Takes the pose for this frame, dt seconds after the last one, and draws the shadow map.
     prepare(pose, origin, sunDir, gear = {}, dt = 1 / 60) {
@@ -295,6 +303,15 @@ export function createSurfer(gl, { outfit: first = OUTFITS[0], extras: more = []
       if (trims.length) { tailor.get('extras shadow').use(three, { uViewProj: m }); for (const w of trims) w.draw() }
     },
     draw(frame) { body.use(frame, one); skin.draw(); deck.use(frame, two); plank.draw(); if (trims.length) { tailor.get('extras').use(frame, three); for (const w of trims) w.draw() } },
+    // Somebody else on the water, over everything that is drawn by now: { pose, faint }, faint = how much of them there is to be seen.
+    haunt(frame, { pose, faint }, origin) {
+      const parts = Object.keys(ghostly).map(tailor.get); if (!parts.every(p => p.ready)) return
+      const { board } = pose, look = { uShift: sub(board.pos, origin), uFaint: faint, uTurn: [...board.fwd, ...board.up, ...board.right], uBones: others, ...clothes }; boneMatrices(pose.joints, others, board.pos)
+      // First only how far away they are, so that no arm shows through the chest.
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+      for (const seen of [false, true]) { gl.colorMask(seen, seen, seen, seen); if (seen) gl.enable(gl.BLEND); parts[0].use(frame, look); skin.draw(); parts[1].use(frame, look); plank.draw() }
+      gl.disable(gl.BLEND)
+    },
     // An article without the person in it, for the shelves of the shop: w by h pixels, lowest row first, null while its program is not ready.
     // It faces the morning sun, wherever the surfer is by now. Clothes are shown so many metres down from the collar, an extra as large as it fits.
     picture(frame, article, w, h, metres) {

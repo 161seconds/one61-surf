@@ -2,6 +2,7 @@
 // reaching for balance or for the wall of the wave. After a fall the same joints become a ragdoll.
 import { BIND, J, LENGTH } from './body.js'
 import { landHeight } from './beach.js'
+import { manner } from './board.js'
 import { waterAt } from './camera.js'
 import { contact, crestFrame, depthAt } from './wave.js'
 import { add, clamp, cross, dot, ease, len, lerp3, norm, scale, smooth, sub } from './math.js'
@@ -35,22 +36,24 @@ function joint(p, n) { const i = J[n] * 3; return [p[i], p[i + 1], p[i + 2]] }
 export function createPose() {
   const joints = new Float64Array(COUNT * 3), board = { pos: [0, 0, 0], fwd: [1, 0, 0], up: [0, 1, 0], right: [0, 0, 1] }
   const put = (n, p) => joints.set(p, J[n] * 3)
-  let fresh = true, up, roll, pitch, felt, lastV, hip, hipV, turn, tube, tuck, hands, t, doll
+  let fresh = true, up, roll, pitch, felt, lastV, hip, hipV, turn, tube, tuck, hands, t, doll, heading, twist
   const pose = { joints, board, reset() { fresh = true; doll = null },
     update(r, dt) {
       if (r.state === 'fall' && !fresh) return tumble(r, dt)
-      if (fresh) { up = [r.nx, r.ny, r.nz]; roll = 0; pitch = 0.05; felt = [0, 9.8, 0]; lastV = [r.vx, r.vy, r.vz]; hip = 0.74; hipV = 0; turn = 0; tube = 0; tuck = 0; hands = null; t = 0; doll = null }
+      if (fresh) { up = [r.nx, r.ny, r.nz]; roll = 0; pitch = 0.05; felt = [0, 9.8, 0]; lastV = [r.vx, r.vy, r.vz]; hip = 0.74; hipV = 0; turn = 0; tube = 0; tuck = 0; hands = null; t = 0; doll = null; heading = r.yaw + r.spin; twist = 0 }
       t += dt
-      const k = tau => fresh ? 1 : ease(dt, tau), v = [r.vx, r.vy, r.vz]
+      const k = tau => fresh ? 1 : ease(dt, tau), v = [r.vx, r.vy, r.vz], { feet, grab, bank, lift } = manner(r.board?.shape)
 
       // Board: lies on the water, banks into turns, lifts its nose when stalling or taking off.
       up = norm(lerp3(up, r.air ? norm([up[0] * 0.3, 1, up[2] * 0.3]) : [r.nx, r.ny, r.nz], k(r.air ? 0.4 : 0.05)))
-      roll += ((r.air ? 0.12 : clamp(0.17 * r.yawRate, -0.62, 0.62)) - roll) * k(0.07)
-      pitch += ((r.air ? clamp(Math.atan2(r.vy, 11) * 0.7, -0.35, 0.5) : 0.05 + (r.stalling ? 0.13 : 0)) - pitch) * k(0.12)
-      const a = r.yaw + r.spin
+      roll += ((r.air ? 0.12 : clamp(0.17 * r.yawRate, -0.62, 0.62)) * bank - roll) * k(0.07)
+      pitch += ((r.air ? clamp(Math.atan2(r.vy, 11) * 0.7, -0.35, 0.5) : 0.05 + (r.stalling ? 0.13 : 0)) * bank - pitch) * k(0.12)
+      // The ride straightens a crooked landing at once; the board on the picture takes a moment for it.
+      const jerk = Math.atan2(Math.sin(heading - r.yaw - r.spin), Math.cos(heading - r.yaw - r.spin)); if (Math.abs(jerk) > 0.5) twist += jerk
+      heading = r.yaw + r.spin; twist *= 1 - k(0.08); const a = heading + twist
       let f = flat([Math.cos(a), 0, Math.sin(a)], up), side = cross(f, up), u = up
       u = spin(u, f, roll); side = cross(f, u); f = spin(f, side, pitch); u = cross(side, f)
-      board.fwd = f; board.up = u; board.right = side; board.pos = add([r.x, r.y, r.z], u, 0.01 + 0.1 * Math.abs(Math.sin(roll)))
+      board.fwd = f; board.up = u; board.right = side; board.pos = add([r.x, r.y, r.z], u, 0.01 + lift * Math.abs(Math.sin(roll)))
 
       // What the rider feels: gravity plus the pull of the turn. The body leans along it and the legs give under it.
       if (!fresh) { const pull = sub(v, lastV).map(x => clamp(x / dt, -45, 45)); pull[1] += 9.8; felt = lerp3(felt, pull, k(0.13)) }
@@ -65,7 +68,7 @@ export function createPose() {
 
       // Stance: right foot in front, toes and chest towards the wave.
       const wave = scale(side, -1), centre = board.pos, foot = (along, across) => add(add(add(centre, f, along), side, across), u, 0.115)
-      const anR = foot(0.31, 0.055), anL = foot(-0.42, 0.05), toR = norm(add(scale(wave, 0.8), f, 0.6)), toL = norm(add(scale(wave, 1), f, -0.12))
+      const anR = foot(feet[0], 0.055), anL = foot(feet[1], 0.05), toR = norm(add(scale(wave, 0.8), f, 0.6)), toL = norm(add(scale(wave, 1), f, -0.12))
       const lean = norm(add(scale(u, 0.62), norm(felt), 0.38 * (1 - tuck)))
       const turnTo = (angle, n) => flat(add(scale(wave, Math.cos(angle)), f, Math.sin(angle)), n)
       const hipFace = turnTo(clamp(0.62 + 0.25 * turn, 0.2, 1.1), lean), chestFace = turnTo(clamp(1.0 + 0.55 * turn + 0.15 * tuck, 0.25, 1.75), lean)
@@ -97,7 +100,7 @@ export function createPose() {
       hands = [lerp3(hands[0], goL, k(0.11)), lerp3(hands[1], goR, k(0.11))]
       const aim = (sh, h) => add(add(add(sh, f, h[0]), wave, h[1]), lean, h[2])
       let handL = aim(shL, hands[0]); const handR = aim(shR, hands[1])
-      if (tuck > 0.01) handL = lerp3(handL, add(add(add(centre, wave, 0.24), f, -0.05), u, 0.08), smooth(0.2, 1, tuck))      // grab the rail
+      if (tuck > 0.01) handL = lerp3(handL, add(add(add(centre, wave, grab[0]), f, -0.05), u, grab[1]), smooth(0.2, 1, tuck))      // grab the rail
       if (tube > 0.05) {     // trail the back hand along the wall, not inside it
         const c = contact(r.w, ...handL, r.waveX, r.gx, r.gz, {})
         if (c.gap < 0.03) handL = add(handL, [c.nx, c.ny, c.nz], Math.min(0.5, 0.03 - c.gap))

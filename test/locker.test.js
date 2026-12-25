@@ -14,6 +14,10 @@ test('a hundred points from tricks make one coin, what is left over makes none',
   for (const [points, coins] of [[99, 0], [100, 1], [2713, 27], [0, 0]]) assert.equal(l.earn(points), coins, String(points))
   assert.equal(l.coins, 28); assert.equal(createLocker(store).coins, 28, 'kept for the next visit')
 })
+test('shells from the wave are coins as they are, on top of those from tricks', () => {
+  const l = createLocker(memory()); assert.equal(l.earn(250, 4), 6); assert.equal(l.earn(0, 3), 3); assert.equal(l.coins, 9)
+  for (const bad of [NaN, -2, 1.5, Infinity, '3']) assert.equal(l.earn(0, bad), 0, String(bad)); assert.equal(l.coins, 9)
+})
 test('points that make no sense earn nothing', () => { const l = createLocker(memory()); for (const p of [NaN, -500, Infinity, undefined]) assert.equal(l.earn(p), 0); assert.equal(l.coins, 0) })
 test('buying takes the price, hands the article over and puts it on', () => {
   const store = rich(250), l = createLocker(store)
@@ -50,6 +54,10 @@ test('an extra that was not paid for cannot be worn', () => {
 test('a damaged list of extras takes nothing else with it', () => {
   for (const extras of [7, 'non-la', null, { a: 1 }, [null, 3, {}]]) { const l = createLocker(rich(70, { owned: ['non-la'], extras })); assert.deepEqual(names(l), [], JSON.stringify(extras)); assert.equal(l.coins, 70); assert.equal(l.wear('extra', 'non-la'), true); assert.deepEqual(names(l), ['non-la']) }
   assert.deepEqual(names(createLocker(rich(0, { owned: ['non-la'], extras: ['non-la', 'non-la'] }))), ['non-la'])
+})
+test('there is music until the player turns it off, and then it stays off on the next visit as well', () => {
+  const store = memory(), l = createLocker(store); assert.equal(l.music, true); l.music = false; assert.equal(l.music, false); assert.equal(createLocker(store).music, false); assert.equal(createLocker(store).coins, 0)
+  l.music = true; assert.equal(createLocker(store).music, true); assert.equal(createLocker(rich(70)).music, true); assert.equal(createLocker(rich(70, { music: 'no' })).music, true)
 })
 test('the camera the player likes is remembered', () => { const store = memory(), l = createLocker(store); l.front = true; assert.equal(createLocker(store).front, true); assert.equal(createLocker(store).coins, 0) })
 test('a damaged save loses only its damaged part', () => {

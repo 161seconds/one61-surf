@@ -17,6 +17,9 @@ export const BOARDS = [
     shape: { half: 1.1, width: 0.262, nose: [2, 0.7], tail: [2.4, 0.66], notch: 0, fins: FINS.map(([x, ...f]) => [x - 0.06, ...f]) } },
   { id: 'rong-ly', name: 'Rồng Lý', price: 800, turn: 1.08, glide: 1.08, spin: 1.08, say: 'Rồng vàng uốn khúc trên nền sơn mài. Con sóng cũng là một khúc rồng.',
     shape: { half: 1.06, width: 0.256, nose: [1.8, 0.8], tail: [2.6, 0.7], notch: 0.05, fins: FINS } },
+  // No board at all but a basket boat: round, its rim deep metres above the water.
+  { id: 'thung-chai', name: 'Thúng Chai', price: 1500, turn: 1.06, glide: 0.95, spin: 1.1, say: 'Thuyền thúng đan bằng tre. Tròn vo nên xoay hướng nào cũng ưng.',
+    shape: { half: 0.78, width: 0.78, nose: [2, 0.5], tail: [2, 0.5], notch: 0, fins: [], deep: 0.42 } },
 ]
 
 // How clothes are cut, in metres on the body as it is modelled (body.js): where the sleeve ends along the arm, the heights

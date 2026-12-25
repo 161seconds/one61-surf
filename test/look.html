@@ -1,16 +1,19 @@
 <!DOCTYPE html><html lang="vi"><meta charset="utf-8"><title>Soi một khoảnh khắc</title><link rel="icon" href="data:,"><style>body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id="c"></canvas>
-<!-- For development. In the console: ride(13.2) draws the autopilot in the tube, ride(5, { look: [6, 120, 3.4] }) looks from 6 m away at 120 degrees and 3.4 m up, ride(13.2, { front: true }) films from ahead,
+<!-- For development. In the console: ride(13.2) draws the autopilot in the tube, ride(5, { look: [6, 120, 3.4] }) looks from 6 m away at 120 degrees and 3.4 m up, ride(13.2, { front: true }) films from ahead, ride(9, { shells: true }) lays out coins, ride(6, { ghost: 1.5 }) adds the ghost of a ride that is 1.5 s ahead,
      ride(5, { board: 'rong-ly', outfit: 'ao-hoa', extras: ['non-la'] }) puts on what the shop sells,
      place('ha-long') goes somewhere else, hour(9) moves the sun, await profile() gives the graphics card's milliseconds per layer. The game itself never loads this page. -->
 <script type="module">
 import { createRenderer } from '../src/render.js'
 import { makeSwell, crestX, restAt } from '../src/wave.js'
 import { find } from '../src/gear.js'
+import { manner } from '../src/board.js'
+import { lens } from '../src/camera.js'
+import { J } from '../src/body.js'
 import { PRINTS } from '../src/surfer.js'
 const canvas = document.getElementById('c'); canvas.width = innerWidth; canvas.height = innerHeight
 try {
   const R = window.R = createRenderer(canvas); let w = window.w = makeSwell()
-  const t0 = performance.now(); for (const p of [...R.programs, ...[...Object.keys(PRINTS), 'extras', 'extras shadow'].map(R.tailor.get)]) p.use(); console.log('shaders', performance.now() - t0)
+  const t0 = performance.now(); for (const p of [...R.programs, ...[...Object.keys(PRINTS), 'extras', 'extras shadow', 'ghost', 'ghost board'].map(R.tailor.get)]) p.use(); console.log('shaders', performance.now() - t0)
   let here = find('scene', 'bai-dua'); R.water.bakeFoam(); R.setSwell(w); R.setWind(5); R.enter(find('scene', 'bai-dua'), 7.4); while (R.sky.bake(2)); R.gl.finish(); console.log('ready', performance.now() - t0)
   // eye/at are offsets from a point on the wave: ds metres of crest away from the break, q metres in front of the crest.
   window.shot = (o = {}) => {
@@ -23,20 +26,29 @@ try {
   const dressed = o => ({ board: find('board', o.board) ?? find('board', 'mat-thuyen'), outfit: find('outfit', o.outfit), extras: (o.extras ?? []).map(id => find('extra', id)), scene: here })
   // Lets the autopilot ride for some seconds, then draws what the chase camera sees.
   window.ride = async (seconds, o = {}) => {
-    const { newRide, step } = await import('../src/ride.js'), { pilot } = await import('../src/pilot.js'), { createCamera } = await import('../src/camera.js'), { createPose } = await import('../src/pose.js'), { createDrops } = await import('../src/spray.js')
-    const r = window.r = newRide(w), cam = window.cam = Object.assign(createCamera(), { front: !!o.front }), pose = window.pose = createPose(), drops = window.drops = createDrops(); R.wake.clear()
+    const { newRide, step } = await import('../src/ride.js'), { pilot } = await import('../src/pilot.js'), { createCamera } = await import('../src/camera.js'), { createPose } = await import('../src/pose.js'), { createDrops } = await import('../src/spray.js'), { createShells } = await import('../src/shells.js'), { createGhost, createTrace, read } = await import('../src/ghost.js'), { createPod, school } = await import('../src/dolphins.js'), pod = createPod()
+    const { board } = dressed(o), r = window.r = newRide(w, { board }), cam = window.cam = Object.assign(createCamera(), { front: !!o.front, aspect: innerWidth / innerHeight }), pose = window.pose = createPose(), drops = window.drops = createDrops(), shells = createShells(); window.loose = { shell: shells.all }; R.wake.clear()
     for (let i = 0; i < seconds * 60; i++) {
       const events = []; for (let k = 0; k < 2; k++) { step(r, (o.keys ?? pilot)(r), 1 / 120); events.push(...r.events) }
-      cam.update(r, 1 / 60); pose.update(r, 1 / 60); drops.update(r, pose, events, 1 / 60); R.rig.update(pose, dressed(o), 1 / 60); if (i > seconds * 60 - 400) R.wake.update(mark(), [0, 0], 1 / 60)
+      if (o.shells) { shells.update(r, 1 / 60); loose.shell = shells.all }
+      if (o.pod) { r.combo = 5; events.push(...pod.update(r, 1 / 60, !!o.front)); loose.dolphin = window.leaps = school(pod.leaps, r.t) }
+      pose.update(r, 1 / 60); cam.update(r, 1 / 60, [0, 1, 2].map(k => pose.joints[J.chest * 3 + k])); drops.update(r, pose, events, 1 / 60); R.rig.update(pose, dressed(o), 1 / 60); if (i > seconds * 60 - 400) R.wake.update(mark(), [0, 0], 1 / 60)
     }
-    draw(o); return { t: r.t, state: r.state, ahead: r.ahead, covered: r.covered, height: r.height, air: r.air, yaw: r.yaw, eye: cam.view.eye.map(v => +v.toFixed(2)) }
+    window.other = null
+    if (o.ghost) {
+      const a = newRide(w), trace = createTrace(), ghost = createGhost(board), shade = createPose(); while (a.t < seconds + o.ghost + 1 && a.state === 'ride') { trace.add(a); step(a, pilot(a), 1 / 120) }
+      for (let t = r.t - 1.5; t <= r.t; t += 1 / 60) { const g = ghost.update(read(trace.text()), w, r.waveX - (r.t - t) * w.V, t + o.ghost, 1 / 60); if (g) shade.update(g, 1 / 60) }
+      other = { pose: shade, faint: ghost.shown([r.x, r.y + 1, r.z], cam.view.eye) }
+    }
+    draw(o); return { t: r.t, faint: other?.faint, state: r.state, ahead: r.ahead, covered: r.covered, height: r.height, air: r.air, yaw: r.yaw, eye: cam.view.eye.map(v => +v.toFixed(2)) }
   }
-  window.mark = () => r.air || r.state === 'fall' ? null : { x: r.gx, z: r.gz, width: .22 + .3 * Math.min(1, Math.abs(r.yawRate) / 3), foam: Math.min(1, .8 + .12 * Math.abs(r.yawRate) + .15 * r.stalling) }
+  window.mark = () => r.air || r.state === 'fall' ? null : { x: r.gx, z: r.gz, width: manner(r.board.shape).rail(0) + .3 * Math.min(1, Math.abs(r.yawRate) / 3), foam: Math.min(1, .8 + .12 * Math.abs(r.yawRate) + .15 * r.stalling) }
   // o.look: camera around the rider as [metres, turn in degrees from +x, metres up]
   window.draw = (o = {}) => {
     const v = { ...cam.view, up: cam.view.up }
+    v.fov = lens(v.fov, innerWidth, innerHeight)
     if (o.look) { const [d, a, h] = o.look, k = a * Math.PI / 180; v.at = [r.x, r.y + .75, r.z]; v.eye = [r.x + d * Math.cos(k), r.y + h, r.z + d * Math.sin(k)]; v.up = [0, 1, 0]; v.fov = (o.fov ?? 40) * Math.PI / 180 }
-    R.draw({ ...v, ...o.view, waveX: r.waveX, center: -r.z, time: r.t, exposure: o.exposure, pose, gear: dressed(o), drops, rest: [r.gx, r.gz], mark: mark(), dt: 1 / 60 }, canvas.width, canvas.height, o.scale ?? 1)
+    R.draw({ ...v, ...o.view, waveX: r.waveX, center: -r.z, time: r.t, exposure: o.exposure, pose, gear: dressed(o), ghost: window.other, drops, loose, rest: [r.gx, r.gz], mark: mark(), dt: 1 / 60 }, canvas.width, canvas.height, o.scale ?? 1)
   }
   // The shop: shop({ board: 'men-lam', outfit: 'ba-ba', aisle: 'board', turn: 1, seconds: 2 }), and shop({ aisle: 'scene' }) for the view
   window.shop = async (o = {}) => {

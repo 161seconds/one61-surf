@@ -9,8 +9,8 @@ function builder() {
   }
   // Strip of a palm frond: u counts leaflets along the rib, v runs from the rib to the tips. The shader cuts out the gaps.
   const frond = (a, b, c, d, colour, sway, n, [u0, u1, v0, v1]) => { while (leaf.length < pos.length / 3 * 2) leaf.push(0); quad(a, b, c, d, colour, sway, n); leaf.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1) }
-  // What f draws shines after dark, so many times brighter than its colour.
-  const lit = (power, f) => { while (leaf.length < pos.length / 3 * 2) leaf.push(0); f(); while (leaf.length < pos.length / 3 * 2) leaf.push(-1, power) }
+  // What f draws shines after dark, so many times brighter than its colour; polished things mirror the sky as well.
+  const lit = (power, f, polished) => { while (leaf.length < pos.length / 3 * 2) leaf.push(0); f(); while (leaf.length < pos.length / 3 * 2) leaf.push(polished ? -2 : -1, power) }
   const quad = (a, b, c, d, colour, sway = [0, 0, 0, 0], n) => { tri(a, b, c, colour, [sway[0], sway[1], sway[2]], n && [n[0], n[1], n[2]]); tri(a, c, d, colour, [sway[0], sway[2], sway[3]], n && [n[0], n[2], n[3]]) }
   // Round tube along a path; radius and colour may change on the way.
   const tube = (path, radius, sides, colour, sway = () => 0) => {
@@ -243,4 +243,51 @@ export function gull() {
     b.quad([a0, 0.02 + y0, s * z0], [a1, 0.02 + y1, s * z1], [b1, 0.02 + y1, s * z1], [b0, 0.02 + y0, s * z0], i > 3 ? dark : i > 1 ? grey : white, [w0, w1, w1, w0])
   }
   return b.done()
+}
+
+// The coin of this coast: a scallop that turns about its middle, ribs and all, the same on both sides.
+export function shell() {
+  const b = builder(), RIBS = 9, STEPS = 2 * RIBS, WIDE = 1.2, cuts = [0.1, 0.4, 0.72, 1], swell = [0.05, 0.13, 0.105, 0.02], gold = [1, 0.62, 0.07], deep = [0.95, 0.45, 0.03]
+  const at = (k, j, side) => {
+    const a = (k / STEPS * 2 - 1) * WIDE, rib = k % 2 ? 1 : -1, r = cuts[j] * (0.58 - 0.07 * (a / WIDE) ** 2 + (j === 3 ? 0.02 * rib : 0))
+    return [r * Math.sin(a), r * Math.cos(a) - 0.3, side * (swell[j] + (j ? 0.018 * rib * cuts[j] : 0))]
+  }
+  b.lit(0.9, () => {
+    for (const side of [1, -1]) {
+      for (let k = 0; k < STEPS; k++) for (let j = 0; j < 3; j++) b.quad(at(k, j, side), at(k + 1, j, side), at(k + 1, j + 1, side), at(k, j + 1, side), k % 4 === 1 || k % 4 === 2 ? gold : deep)
+      b.quad([-0.14, -0.32, side * 0.03], [0.14, -0.32, side * 0.03], [0.08, -0.2, side * 0.09], [-0.08, -0.2, side * 0.09], gold)
+    }
+  }, true)
+  return b.done()
+}
+
+// A bottlenose dolphin in mid leap, nose along x: rings of an oval from the beak to the tail, then its fins. sway marks what the tail beats.
+export function dolphin() {
+  const b = builder(), SIDES = 14, BACK = [0.07, 0.095, 0.12], FLANK = [0.2, 0.25, 0.29], BELLY = [0.62, 0.64, 0.62]
+  // Along, height of the middle, half the height, half the width, and how far round from the top the dark back and the grey flank reach.
+  const rings = [[1.28, -0.075, 0.012, 0.014, 0.9, 1.6], [1.24, -0.07, 0.035, 0.045, 0.9, 1.6], [1.1, -0.06, 0.05, 0.06, 0.9, 1.65], [1, -0.045, 0.07, 0.078, 0.8, 1.75], [0.95, -0.01, 0.115, 0.1, 0.7, 1.85], [0.86, 0.015, 0.16, 0.135, 0.65, 1.85], [0.7, 0.02, 0.205, 0.18, 0.7, 1.75], [0.45, 0.02, 0.245, 0.22, 0.85, 1.7], [0.15, 0.01, 0.26, 0.235, 1.05, 1.85],
+    [-0.15, 0, 0.245, 0.215, 1.1, 2.05], [-0.42, 0, 0.2, 0.165, 1, 2.25], [-0.66, 0, 0.145, 0.105, 0.95, 2.45], [-0.86, -0.01, 0.098, 0.058, 1.1, 2.7], [-1.02, -0.025, 0.062, 0.032, 1.3, 2.85], [-1.12, -0.035, 0.03, 0.026, 1.4, 2.9]]
+  const beat = x => 0.34 * Math.max(0, -x / 1.2) ** 1.6
+  // Point k of a ring lies on the edge of a colour for k = 2 and 4, whatever the ring.
+  const round = ([, , , , back, flank], k) => { const j = k > SIDES / 2 ? SIDES - k : k, a = j < 2 ? j / 2 * back : j < 4 ? back + (j - 2) / 2 * (flank - back) : flank + (j - 4) / 3 * (Math.PI - flank); return k > SIDES / 2 ? 2 * Math.PI - a : a }
+  const at = (i, k) => { const [x, y, h, w] = rings[i], a = round(rings[i], k); return [x, y + h * Math.cos(a), w * Math.sin(a)] }
+  const facing = (i, k) => { const p = rings[Math.max(i - 1, 0)], q = rings[Math.min(i + 1, rings.length - 1)], [, , h, w] = rings[i], a = round(rings[i], k), l = p[0] - q[0], c = Math.cos(a), s = Math.sin(a), n = norm([0, c / h, s / w]); return norm([-n[1] * (p[1] + p[2] * c - q[1] - q[2] * c) / l - n[2] * (p[3] - q[3]) * s / l, n[1], n[2]]) }
+  b.lit(-1, () => {
+    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < SIDES; k++) { const j = Math.min(k, SIDES - 1 - k); b.quad(at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k), j < 2 ? BACK : j < 4 ? FLANK : BELLY, [i, i, i + 1, i + 1].map(j => beat(rings[j][0])), [facing(i, k), facing(i, k + 1), facing(i + 1, k + 1), facing(i + 1, k)]) }
+    // Fins are thin lenses: an outline round a thicker middle.
+    const fin = (outline, up, thick) => {
+      const mid = scale(outline.reduce((s, p) => add(s, p), [0, 0, 0]), 1 / outline.length)
+      for (const s of [1, -1]) outline.forEach((p, i) => { const q = outline[(i + 1) % outline.length], edge = p => norm(add(scale(up, s), norm(sub(p, mid)), 0.6)); b.tri(add(mid, up, s * thick), p, q, BACK, [mid, p, q].map(p => beat(p[0])), [scale(up, s), edge(p), edge(q)]) })
+    }
+    fin([[0.16, 0.2, 0], [0.05, 0.34, 0], [-0.06, 0.43, 0], [-0.17, 0.49, 0], [-0.27, 0.51, 0], [-0.22, 0.42, 0], [-0.2, 0.33, 0], [-0.22, 0.2, 0]], [0, 0, 1], 0.03)
+    for (const s of [1, -1]) {
+      fin([[0.62, -0.08, 0.15 * s], [0.52, -0.19, 0.29 * s], [0.4, -0.27, 0.38 * s], [0.24, -0.33, 0.44 * s], [0.27, -0.24, 0.33 * s], [0.38, -0.1, 0.17 * s]], norm([0.1, 0.75, 0.6 * s]), 0.024)
+      fin([[-1, -0.03, 0], [-1.06, -0.035, 0.12 * s], [-1.18, -0.04, 0.27 * s], [-1.38, -0.045, 0.38 * s], [-1.3, -0.04, 0.2 * s], [-1.22, -0.035, 0]], [0, 1, 0], 0.018)
+    }
+    for (const s of [1, -1]) b.blob([0.9, 0, 0.118 * s], [0.018, 0.018], [0.01, 0.01, 0.012], 6)
+  }, true)
+  // Its back is arched, the way it flies.
+  const m = b.done(), ARCH = 0.07
+  for (let i = 0; i < m.pos.length; i += 3) { const x = m.pos[i]; m.pos[i + 1] -= ARCH * x * x; m.nrm.set(norm([m.nrm[i] + 2 * ARCH * x * m.nrm[i + 1], m.nrm[i + 1], m.nrm[i + 2]]), i) }
+  return m
 }

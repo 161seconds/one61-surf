@@ -53,7 +53,7 @@ export function createRenderer(canvas, wearing) {
     // Another place, or another hour in the same one. The sky is painted again afterwards, by calls to sky.bake().
     enter(next, hour = next.hour) { settle(next); this.setHour(hour) },
     setHour(hour) { sun = place.light(hour); sky.set(sun, place.air); props.castShadows(sun.dir) },
-    // view: { eye, at, up, fov, waveX, center, time, exposure, pose, gear, drops, rest, mark, dt, wet }
+    // view: { eye, at, up, fov, waveX, center, time, exposure, pose, gear, ghost, drops, rest, mark, dt, wet }
     draw(view, width, height, scale) {
       resize(Math.max(2, Math.round(width * scale)), Math.max(2, Math.round(height * scale)))
       const origin = Math.floor(view.eye[0] / WORLD) * WORLD, local = p => [p[0] - origin, p[1], p[2]]
@@ -81,6 +81,7 @@ export function createRenderer(canvas, wearing) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, solid.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, whole.fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST)
       mark('water'); whole.bind(); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); water.draw(frame); gl.disable(gl.CULL_FACE)
       if (view.drops) spray.draw(frame, view.drops, origin)
+      if (view.ghost) surfer.haunt(frame, view.ghost, [origin, 0, 0])
       mark('post'); post.draw(whole.colors[0], frame, width, height); mark(null)
     },
   }

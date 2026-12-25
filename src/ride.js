@@ -16,7 +16,7 @@ export function newRide(w, { waveX = 0, board = BOARDS[0] } = {}) {
   const r = { w, waveX, board, slip: [0, 0], state: 'ride', cause: '', t: 0, x, y: 0, z, vx: w.V, vy: 0, vz: 0, gx: x, gz: z,
     yaw: 0, yawRate: 0, climb: 0, height: 0, ahead: 0, speed: w.V, side: 0, gap: 0, nx: 0, ny: 1, nz: 0,
     air: false, trick: false, airT: 0, spin: 0, snapping: false, steer: 0, stalling: false, covered: false, tubeT: 0, held: 0,
-    score: 0, tricks: 0, combo: 1, comboT: 0, last: '', worth: 1, distance: 0, longestTube: 0, events: [], c: {} }
+    score: 0, tricks: 0, shells: 0, combo: 1, comboT: 0, last: '', worth: 1, distance: 0, longestTube: 0, events: [], c: {} }
   touch(r); land(r); r.height = r.y / r.c.H
   return r
 }
@@ -25,6 +25,11 @@ const touch = r => {
   const c = contact(r.w, r.x, r.y, r.z, r.waveX, r.gx, r.gz, r.c)
   r.gx = c.gx; r.gz = c.gz; r.gap = c.gap; r.nx = c.nx; r.ny = c.ny; r.nz = c.nz
   r.ahead = -c.tau * r.w.V * r.w.cosB   // metres of open face between the rider and the breaking lip
+}
+// Is somebody with the board at height y under the lip? Compares with the falling curtain of water at body height.
+export function roofed(w, c, y) {
+  const age = clamp(c.tau, 0, w.fall) * (1 - c.k)
+  return age > 0.15 && dropTime(c.H, y + 1.4) < age && c.n < curtainAt(w, c.H, c.wf, y + 0.8)
 }
 const land = r => { r.x = r.c.x; r.y = r.c.y; r.z = r.c.z; r.gap = 0 }
 
@@ -179,9 +184,7 @@ export function step(r, input, dt) {
   r.speed = Math.hypot(r.vx, r.vy, r.vz); r.distance += r.vx * dt
   r.comboT -= dt; if (r.comboT <= 0) r.combo = 1
 
-  // Under the lip? Compare with the falling curtain of water at body height.
-  const tipAge = clamp(c.tau, 0, w.fall) * (1 - c.k)
-  r.covered = tipAge > 0.15 && dropTime(c.H, r.y + 1.4) < tipAge && c.n < curtainAt(w, c.H, c.wf, r.y + 0.8)
+  r.covered = roofed(w, c, r.y)
   if (r.covered) r.tubeT += dt
   else if (r.tubeT > 0) endTube(r)
   r.score += r.vx * dt * (r.covered ? 5 : 1)

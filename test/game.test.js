@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame } from '../src/game.js'
+import { createGhosts } from '../src/ghost.js'
 import { createLocker } from '../src/locker.js'
 import { SCENES } from '../src/scenes.js'
 
@@ -92,6 +93,21 @@ test('a fall pays the coins once and the result says how many', () => {
 test('starting over, going home or into the shop in the middle of a ride pays as well', () => {
   for (const leave of ['start', 'toTitle', 'toShop']) { const { g, locker } = withLocker(); g.start(); run(g, 1); g.ride.tricks = 777; assert.equal(g[leave](), 7, leave); assert.equal(locker.coins, 7, leave); assert.equal(g.ride.tricks, 0) }
 })
+test('shells caught on the way are paid with the rest, once, and the result tells how many there were', () => {
+  const { g, locker } = withLocker(); g.start()
+  // Up and down until there are shells, then after the next one.
+  for (let i = 0; i < 25 / DT && g.mode === 'ride' && g.ride.shells < 3; i++) { const r = g.ride, next = g.shells.find(s => !s.got && !s.lift && s.at > r.x + 1.5), off = next ? next.h - r.height - 0.3 * r.climb : r.t % 3 < 1.5 ? 1 : -1; g.update({ ...IDLE, steer: Math.abs(off) > 0.07 ? -Math.sign(off) : 0 }, DT) }
+  assert.ok(g.ride.shells >= 3, `${g.ride.shells} shells`); assert.ok(g.shells.length); const { shells } = g.ride; g.ride.tricks = 0; assert.equal(g.start(), shells); assert.equal(locker.coins, shells); assert.equal(g.shells.length, 0, 'old shells on a new wave')
+  g.ride.shells = 4; g.ride.tricks = 0; fallOff(g); assert.ok(g.result.shells >= 4, 'one more may be caught before the fall'); assert.ok(g.result.coins >= g.result.shells); const paid = shells + g.result.coins; assert.equal(locker.coins, paid); g.start(); assert.equal(locker.coins, paid, 'paid again')
+})
+test('a job done on the way is news at once, pays at once, and the result adds it to the wages', () => {
+  const { g, locker } = withLocker(); assert.equal(g.tasks.length, 3); g.start(); const [job] = g.tasks; assert.equal(job.kind, 'shells'); let news = null
+  for (let i = 0; i < 40 / DT && g.mode === 'ride' && !news; i++) { const r = g.ride, next = g.shells.find(s => !s.got && !s.lift && s.at > r.x + 1.5), off = next ? next.h - r.height - 0.3 * r.climb : r.t % 3 < 1.5 ? 1 : -1; news = g.update({ ...IDLE, steer: Math.abs(off) > 0.07 ? -Math.sign(off) : 0 }, DT).find(e => e.type === 'task') }
+  assert.equal(news?.text, job.text); assert.equal(locker.coins, job.pay); g.ride.tricks = 0; const { shells } = g.ride; fallOff(g)
+  assert.ok(g.result.coins >= job.pay + shells, `${g.result.coins} coins`); assert.equal(locker.coins, g.result.coins); assert.ok(g.result.tasks[0].done && !g.result.tasks[2].done); g.start(); assert.notEqual(g.tasks[0].text, job.text)
+})
+test('the autopilot does no jobs', () => { const { g, locker } = withLocker(); run(g, 60); assert.ok(g.tasks.every(t => !t.done)); assert.equal(locker.coins, 0) })
+test('behind the title and in the shop there are no shells', () => { const { g } = withLocker(); run(g, 20); assert.equal(g.shells.length, 0); g.toShop(); run(g, 1); assert.equal(g.shells.length, 0) })
 test('the autopilot behind the title earns nothing', () => {
   const { g, locker } = withLocker(); run(g, 40); assert.ok(g.ride.tricks > 500); assert.equal(g.start(), 0); assert.equal(locker.coins, 0)
 })
@@ -103,4 +119,21 @@ test('the sea waits while the customer looks around, and earns nothing', () => {
 })
 test('the ride uses the board that is worn', () => {
   const { g, locker } = withLocker(300); g.start(); assert.equal(g.ride.board.id, 'mat-thuyen'); locker.buy('board', 'la-chuoi'); g.start(); assert.equal(g.ride.board.id, 'la-chuoi')
+})
+
+// The ghost: the best ride of the place once more, to ride against.
+const beat = (g, score) => { g.start(); g.ride.score = score; fallOff(g); return g.result.score }
+test('the best finished ride comes back as the one to beat', () => {
+  const g = createGame({ store: memory() }); g.start(); assert.equal(g.rival, null); assert.equal(g.lead, null); g.ride.score = 3000; fallOff(g); const first = g.result.score; assert.equal(g.rival, null, 'raced against itself')
+  g.start(); assert.equal(g.rival.score, first); assert.ok(g.rival.film.seconds > 1); run(g, 0.5); assert.ok(g.lead < -2900 && g.lead > -3100, `${g.lead}`)
+  beat(g, 500); g.start(); assert.equal(g.rival.score, first, 'a worse ride took its place'); const second = beat(g, 6000); assert.equal(g.rival.score, first); g.start(); assert.equal(g.rival.score, second)
+  g.ride.score = 10000; g.ride.t = 1000; assert.equal(g.lead, 10000 - second, 'when their ride is over the whole of it counts')
+})
+test('a ride that was not finished, the autopilot and the shop leave no ghost', () => {
+  const g = createGame({ store: memory() }); run(g, 30); g.start(); assert.equal(g.rival, null); g.ride.score = 9000; run(g, 2); g.start(); assert.equal(g.rival, null)
+  beat(g, 3000); g.toTitle(); assert.equal(g.rival, null); assert.equal(g.lead, null); g.toShop(); assert.equal(g.rival, null)
+})
+test('every place has a ghost of its own, and it is there again on the next visit', () => {
+  const store = memory(), first = () => createGame({ store: memory(), ghosts: createGhosts(store) }), g = first(), here = beat(g, 3000); g.move(BLACK); g.start(); assert.equal(g.rival, null); const there = beat(g, 2000)
+  const h = first(); h.start(); assert.equal(h.rival.score, here); h.move(BLACK); assert.equal(h.rival.score, there)
 })

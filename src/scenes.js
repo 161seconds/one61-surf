@@ -44,10 +44,10 @@ const lava = (x, z) => { const u = x / WORLD; return smooth(95, 900, z) * (30 + 
 const plain = (x, z) => { const u = x / WORLD; return smooth(95, 420, z) * (5 + 16 * noise(u * 9, z / 120, 9)) + smooth(90, 200, z) * 4 * noise(u * 40, z / 25, 40) }
 
 export const SCENES = [
-  { id: 'bai-dua', name: 'Bãi dừa', price: 0, say: 'Nắng sớm, dừa nghiêng, thúng chai úp trên cát.', label: 'Bãi biển buổi sớm, một người đang lướt trên con sóng',
+  { id: 'bai-dua', tune: 'bac', name: 'Bãi dừa', price: 0, say: 'Nắng sớm, dừa nghiêng, thúng chai úp trên cát.', label: 'Bãi biển buổi sớm, một người đang lướt trên con sóng',
     facing: 11, panel: YELLOW, sea: DEFAULTS, hour: 7.2, hours: [6.1, 9.5], light: sunAt, look: DAY, air: FAIR, hills: forested },
 
-  { id: 'cat-den', name: 'Đảo cát đen', price: 600, say: 'Núi lửa còn bốc khói, cát đen như mực. Sóng ở đây to nhất.', label: 'Bãi cát đen dưới chân núi lửa đang bốc khói, một người đang lướt trên con sóng',
+  { id: 'cat-den', tune: 'oan', name: 'Đảo cát đen', price: 600, say: 'Núi lửa còn bốc khói, cát đen như mực. Sóng ở đây to nhất.', label: 'Bãi cát đen dưới chân núi lửa đang bốc khói, một người đang lướt trên con sóng',
     facing: 13, panel: ['#3d393c', '#77707a', '#f3ece4'], sea: { ...DEFAULTS, swell: 5, angle: 54, slope: 0.23 }, hour: 8.2, hours: [6.1, 9.5], light: sunAt, hills: lava, rocks: 'basalt', mountain: { name: 'volcano', x: 4790, z: -1020, width: 2600, height: 1150, smoke: 0.93 }, lava: 8,
     look: { ...DAY,
       uHaze: [9000, 2.2e8], uMirror: 1, uAbsorb: [0.40, 0.075, 0.050], uScatter: [0.0040, 0.0145, 0.0240], uThick: [0.34, 0.66, 0.72], uBounce: [0.07, 0.20, 0.28],
@@ -56,12 +56,12 @@ export const SCENES = [
     },
     air: { ...FAIR, uMie: 2.5e-6, uCover: -0.09, uDrift: [31000, -14000] } },
 
-  { id: 'dem-da-quang', name: 'Đêm dạ quang', price: 900, say: 'Trăng lên, nước chạm vào đâu là sáng xanh ở đó.', label: 'Bãi biển đêm trăng, một người đang lướt trên con sóng có bọt phát sáng xanh',
+  { id: 'dem-da-quang', tune: 'nam', name: 'Đêm dạ quang', price: 900, say: 'Trăng lên, nước chạm vào đâu là sáng xanh ở đó.', label: 'Bãi biển đêm trăng, một người đang lướt trên con sóng có bọt phát sáng xanh',
     facing: 64, panel: ['#4f5a68', '#8b98a8', '#f3f8f1'], sea: { ...DEFAULTS, swell: 4, angle: 58, slope: 0.17 }, hour: 20.2, hours: [19.5, 23.5], light: moonAt, hills: forested, things: NIGHT,
     look: { ...DAY, uGlow: [0.05, 0.90, 2.7], uLamp: [8, 3.9, 1.5], uFroth: [0.25, 0.8, 1.5], uHaze: [7000, 8e7], uMirror: 1 },
     air: { ...FAIR, uCover: -0.11 } },
 
-  { id: 'ha-long', name: 'Vịnh Hạ Long', price: 1200, say: 'Đảo đá trong sương sớm, hòn Trống Mái, thuyền buồm nâu.', label: 'Vịnh Hạ Long buổi sớm đầy sương, một người đang lướt trên con sóng trước những đảo đá vôi',
+  { id: 'ha-long', tune: 'xuan', name: 'Vịnh Hạ Long', price: 1200, say: 'Đảo đá trong sương sớm, hòn Trống Mái, thuyền buồm nâu.', label: 'Vịnh Hạ Long buổi sớm đầy sương, một người đang lướt trên con sóng trước những đảo đá vôi',
     facing: 72, panel: YELLOW, sea: { ...DEFAULTS, swell: 3.6, angle: 60, slope: 0.09 }, hour: 6.8, hours: [6.1, 9.5], light: sunAt, hills: plain, rocks: 'karst', things: BAY,
     look: { ...DAY,
       uHaze: [2100, 5e6], uMist: [0.0021, 0.05], uMirror: 1, uAbsorb: [0.30, 0.050, 0.085], uScatter: [0.0100, 0.0330, 0.0230], uThick: [0.44, 0.80, 0.56], uBounce: [0.12, 0.31, 0.22],

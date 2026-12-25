@@ -102,7 +102,7 @@ vec3 sunThrough(vec3 p) {
 const FRAGMENT = NOISE_GLSL + WAVE_GLSL + OCEAN_GLSL + SKY_GLSL + SHADOW_GLSL + GLOW_GLSL + /* glsl */`
 centroid in vec3 vPos, vNormal, vTx, vTz, vSun; centroid in vec2 vRest; centroid in vec4 vA, vB, vC;
 out vec4 color;
-uniform sampler2D uScene, uSceneDepth, uFoam, uWake, uNoise; uniform vec3 uCam; uniform vec2 uTexel, uClip; uniform vec4 uWakeBox, uFlow; uniform float uTime, uPixel; uniform vec2 uRider; uniform vec3 uBoard, uAlong, uThick; uniform mat4 uViewProj; uniform float uMirror;
+uniform sampler2D uScene, uSceneDepth, uFoam, uWake, uNoise; uniform vec3 uCam; uniform vec2 uTexel, uClip; uniform vec4 uWakeBox, uFlow; uniform float uTime, uPixel; uniform vec2 uRider; uniform vec3 uBoard, uAlong, uSkirt, uThick; uniform mat4 uViewProj; uniform float uMirror;
 float linear(float d) { return 2. * uClip.x * uClip.y / (uClip.y + uClip.x - (d * 2. - 1.) * (uClip.y - uClip.x)); }
 void main() {
   // The solid world was drawn first, into its own picture, so the water can look through it.
@@ -149,7 +149,7 @@ void main() {
   if (wake.r > .01) mask = max(mask, smoothstep(1. - wake.r, 1.3 - wake.r * .85, f1.r * .6 + f1.g * .25 + f0.r * .3) * smoothstep(0., .12, wake.r));   // the board's trail: finer bubbles, gone sooner
   // Where the board lies in the water: a skirt of foam along its rails, thickest at the tail, and less light below it.
   vec3 toBoard = vPos - uBoard; float along = dot(toBoard, uAlong), hull = 9.;
-  if (abs(along) < 3.) hull = length(vec2(max(abs(along) - .55, 0.) * 1.7, length(toBoard - uAlong * along) * 2.9));
+  if (abs(along) < 3.) hull = length(vec2(max(abs(along) - uSkirt.x, 0.) * uSkirt.y, length(toBoard - uAlong * along) * uSkirt.z));      // round for a basket boat (board.js)
   float skirt = smoothstep(1.75, .85, hull) * mix(.62, 1., smoothstep(.7, -.7, along));
   if (skirt > 0.) mask = max(mask, smoothstep(1. - skirt, 1.35 - skirt * .8, f1.r * .55 + f1.b * .2 + f0.g * .4));
 
@@ -185,7 +185,7 @@ void main() {
     float lod = max(0., log2(far * uPixel / down * 4.)); vec2 r = textureLod(uSlope, vec3(p * PATCH.y, 1.), lod).xy + textureLod(uSlope, vec3(p * PATCH.z, 2.), max(0., lod - 2.)).xy;
     vec3 n = normalize(vec3(-r.x, 1., -r.y)), m = reflect(-V, n); float f = .02 + .98 * pow(1. - max(dot(n, V), .02), 5.);
     behind = mix(behind, mix(lit * mix(.95, .6, exp(-far * .05)), skyAt(normalize(vec3(m.x, abs(m.y) + .05, m.z)), 3.), f), under);
-    behind = mix(lit * .8, behind, smoothstep(-.02, .2, -V.z));       // looking in from the front, the wall of the wave stands behind the lip
+    behind = mix(lit * .8, behind, smoothstep(-.35, .75, -V.z));       // looking in from the front, the wall of the wave stands behind the lip
   }
   behind = mix(seen, behind, sheet);
   vec3 water = behind * clear + lit * (1. - clear);

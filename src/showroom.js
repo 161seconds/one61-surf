@@ -4,14 +4,14 @@
 // Where the places are sold the customer steps behind the pair, and all of them look out over the beach; there a drag turns the view.
 import { BIND, J, LENGTH } from './body.js'
 import { landHeight } from './beach.js'
-import { widthAt } from './board.js'
+import { manner, widthAt } from './board.js'
 import { aside, lens } from './camera.js'
 import { reach } from './pose.js'
 import { SPACING, WORLD, crestX } from './wave.js'
 import { add, clamp, cross, ease, lerp3, mix, norm } from './math.js'
 
 const SPOT = { x: 838, z: 23.4 }, SURFER = -0.4, HAND = 0.1        // the pair's place on the coast; the surfer and the held rail, across
-const FOV = 0.62, REST = -0.14, DEEP = 0.22                         // lens, the way the pair faces at first, how far the tail sits in the sand
+const FOV = 0.62, REST = -0.14                                       // lens, the way the pair faces at first
 // The view: its lens, how far behind the pair the customer stands, how high the eye is, how far to either side one can look.
 const WIDE = 0.86, BACK = 4.7, EYE = 2.25, ROUND = 0.8, TAU = 2 * Math.PI
 
@@ -29,9 +29,9 @@ function stand(shape, t, look, ground, ring) {
   }
   leg('L', 0.115, -0.03, norm([0.32, 0, 1])); leg('R', -0.15, 0.06, norm([-0.42, 0, 1]))
 
-  // The board leans back a little, deck to the customer, its near rail where the hand is.
+  // The board leans back a little, deck to the customer, its near rail where the hand is. A basket shows its inside, and the hand is on its rim.
   const fwd = norm([-0.03, 1, -0.09]), up = norm(cross(cross(fwd, [0.3, 0, 1]), fwd)), right = cross(fwd, up), high = 1.18
-  const along = (high + DEEP) / fwd[1] - shape.half, wide = widthAt(shape, along), tail = add(add([HAND, high, 0.02], right, wide), fwd, -(along + shape.half)), pos = add(tail, fwd, shape.half)
+  const along = (high + manner(shape).sunk) / fwd[1] - shape.half, wide = widthAt(shape, along), pos = add(add(add([HAND, high, 0.02], right, wide), fwd, -along), up, -(shape.deep ?? 0))
   const haL = add(add([HAND, high, 0.02], up, 0.05), right, 0.012), [elL, wrL] = reach(shL, add(haL, norm([0.82, 0.42, -0.2]), -0.085), LENGTH.arm, LENGTH.fore, lerp3([0.25, -1, -0.5], [0.2, 0.1, -1], ring))
   const [elR, wrR] = reach(shR, lerp3(add(shR, [-0.085, -0.495, 0.075 + breath]), add(pelvis, [-0.232, 0.211, 0.06]), ring), LENGTH.arm, LENGTH.fore, lerp3([-0.5, 0, -1], [-1, 0, -0.5], ring)), haR = add(wrR, norm(lerp3([0.12, -1, 0.3], [0.35, -0.3, 1], ring)), 0.085)
   return { joints: { ...out, pelvis, spine, chest, neck, head, face, shL, shR, elL, wrL, haL, elR, wrR, haR }, board: { pos, fwd, up, right } }
@@ -68,8 +68,8 @@ export function createShowroom({ still = false } = {}) {
       pose.board = { pos: put(b.pos), fwd: dir(b.fwd), up: dir(b.up), right: dir(b.right) }; pose.centre = place([0, 1.1, 0])
 
       // The camera looks at the middle of what is for sale and stands as far back as the free part of the window asks for.
-      const long = 2 * board.shape.half - DEEP, [tall, broad, mid] = { board: [mix(2.5, long, 0.7) / 2 + 0.06, 0.46, [mix(SURFER, b.pos[0], 0.72), long / 2, b.pos[2]]], outfit: [0.99, 0.46, [SURFER, 0.9, 0]], extra: [0.55, 0.4, [SURFER, 1.36, 0]] }[goods]
-      const wide = w > h, T = Math.tan(lens(FOV, w, h) / 2), need = Math.max(tall / (T * (wide ? 0.9 : 0.44)), broad / (T * w / h * (wide ? 0.42 : 0.9))) + 0.12
+      const wide = w > h, long = 2 * board.shape.half - manner(board.shape).sunk, [tall, broad, mid] = { board: [mix(2.5, long, 0.7) / 2 + 0.06, board.shape.deep ? wide ? 0.94 : 1.1 : 0.46, [mix(SURFER, b.pos[0], 0.72), long / 2, b.pos[2]]], outfit: [0.99, 0.46, [SURFER, 0.9, 0]], extra: [0.55, 0.4, [SURFER, 1.36, 0]] }[goods]
+      const T = Math.tan(lens(FOV, w, h) / 2), need = Math.max(tall / (T * (wide ? 0.9 : 0.44)), broad / (T * w / h * (wide ? 0.42 : 0.9))) + 0.12
       far += (need - far) * k; focus = focus.map((x, i) => x + (round(mid)[i] - x) * k); fresh = false
       // way: where the customer looks, turning from the land by way of the direction one surfs in out to sea.
       const way = mix(-TAU / 4, best + peeked, swing), ahead = [-Math.cos(way), 0, Math.sin(way)], right = [-Math.sin(way), 0, -Math.cos(way)]

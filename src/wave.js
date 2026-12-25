@@ -153,6 +153,14 @@ export function restAt(w, s, q, waveX) {
   return [waveX + A[0] + q * A[1], -s + q * A[2]]
 }
 
+// Rest position of the water that is tau seconds past breaking and q metres in front of the crest: surface() backwards.
+// The wave reads its table where the crest is, so walk there square to the crest, over and over until both ends agree.
+export function spotAt(w, tau, q, waveX) {
+  const line = placeAt(w, tau); let s = line, x = 0
+  for (let i = 0; i < 8; i++) { row(w, 0, s, A); x = waveX + A[0] + q / A[1]; s = line + reefBump(w, x - q * A[1]) - q * A[2] }
+  return [x, -s]
+}
+
 // Closest point of the water surface to (x, y, z), searched from the rest position (gx, gz) by Gauss-Newton.
 const EPS = 0.02, S0 = {}, S1 = {}, S2 = {}
 export function contact(w, x, y, z, waveX, gx, gz, out) {

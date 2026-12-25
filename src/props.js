@@ -5,7 +5,7 @@ import { landHeight } from './beach.js'
 import { waterAt } from './camera.js'
 import { noise, random } from './math.js'
 import { SCENES } from './scenes.js'
-import { LANTERN, basket, boards, bush, cage, fisher, gull, house, hut, junk, lamp, lava, palm, parasol, person, sampan } from './models.js'
+import { LANTERN, basket, boards, bush, cage, dolphin, fisher, gull, house, hut, junk, lamp, lava, palm, parasol, person, sampan, shell } from './models.js'
 import { BAY_GLSL, LAMPS, LAMP_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
 
 const wrap = x => ((x % WORLD) + WORLD) % WORLD
@@ -87,8 +87,12 @@ void main() {
   vec3 sky = skyAt(normalize(vec3(N.x, max(N.y, 0.) + .15, N.z)), 6.5), ground = uSunColor * vec3(.10, .085, .06) * max(uSunDir.y, .1) + sky * .15;
   vec3 light = uSunColor / PI * (max(d, 0.) * mix(1., .8, leaf) + leaf * (.05 + vec3(.38, .52, .12) * max(-d, 0.))) + mix(ground, sky, .5 + .5 * N.y) * mix(.62, 1., vShade) + vWarm;
   vec3 V = -to / dist, H = normalize(V + uSunDir); light += uSunColor * leaf * .035 * pow(abs(dot(N, H)), 22.);
-  if (vLeaf.x < -.5 && uLamp.x > 0.) light = vec3(vLeaf.y * (.45 + .55 * max(0., dot(N, V))));          // it shines by itself
-  color = vec4(haze(tint * light, to, dist), 1.);
+  if (vLeaf.x < -1.5) light += skyAt(reflect(-V, N), 4.) * .9 + uSunColor * (.05 + .3 * pow(max(dot(N, H), 0.), 30.));
+  if (vLeaf.x < -.5 && uLamp.x > 0. && vLeaf.y > 0.) light = vec3(vLeaf.y * (.45 + .55 * max(0., dot(N, V))));          // it shines by itself
+  vec3 wet = vec3(0.); if (vLeaf.y < 0.) {          // a dolphin glistens, and the glowing sea clings to it
+    float rim = 1. - max(0., dot(N, V)); wet = skyAt(reflect(-V, N), 4.) * (.03 + .45 * pow(rim, 4.)) + uSunColor * .15 * pow(max(dot(N, H), 0.), 90.); light += uGlow * rim * rim * 2.5;
+  }
+  color = vec4(haze(tint * light + wet, to, dist), 1.);
 }`
 // Shadows on the sand: every model squashed along the sunlight into a map of the beach seen from above.
 const SHADE = { z0: -8, depth: 128, w: 8192, h: 1024 }
@@ -106,19 +110,21 @@ void main() {
 
 const CLOSE = 75                  // metres from which a palm is drawn with fewer leaves
 // What there is to draw: the list in layout(), its model, and how it is drawn. The beach has gulls over it as well, which are not laid out.
+// Loose things are nowhere in particular: every picture says where they are.
 const KINDS = [
   ['palm', () => palm(true), { far: CLOSE }], ['palm', () => palm(false), { near: CLOSE }], ['bush', bush], ['parasol', parasol], ['hut', hut], ['boards', boards],
   ['basket', basket], ['hat', () => person(0)], ['swimmer', () => person(1)], ['local', () => person(2)], ['boat', fisher, { afloat: true }], ['junk', junk, { afloat: true }],
   ['house', () => house(0), { afloat: true }], ['cabin', () => house(1), { afloat: true }], ['cage', cage, { afloat: true }], ['sampan', sampan, { afloat: true }], ['lava', lava], ['lamp', lamp], ['squid', () => fisher(true), { afloat: true }], ['gull', gull, { flap: 1 }],
+  ['shell', shell, { loose: true }], ['dolphin', dolphin, { loose: true, flap: 1 }],
 ]
 export const ROOM = 256           // as many of one kind as there may be
 export function createProps(gl) {
   const draw = new Program(gl, 'props', VERTEX, FRAGMENT), cast = new Program(gl, 'props shadow', CAST, 'in float vDim; out vec4 color; void main() { color = vec4(vDim); }')
   const gulls = Array.from({ length: 9 }, (_, i) => ({ x: 0, y: 0, z: 0, turn: 0, size: 1.25, roll: 0, pitch: 0, seed: i * 0.618 % 1 }))
-  const kind = (name, model, { near = 0, far = 1e9, flap = 0, afloat = false } = {}) => {
+  const kind = (name, model, { near = 0, far = 1e9, flap = 0, afloat = false, loose = false } = {}) => {
     const place = new Float32Array(ROOM * 4), more = new Float32Array(ROOM * 4)
     const m = mesh(gl, { pos: [0, 3, model.pos], nrm: [1, 3, model.nrm], tint: [2, 4, model.col, { normalized: true }], place: [3, 4, place, { divisor: 1 }], more: [4, 4, more, { divisor: 1 }], ...(model.leaf && { leaf: [5, 2, model.leaf] }) }, null, { dynamic: ['place', 'more'] })
-    return { name, list: [], near, far, flap, afloat, m, place, more, n: 0 }
+    return { name, list: [], near, far, flap, afloat, loose, m, place, more, n: 0 }
   }
   const made = []; let kinds = [], burning = []            // every kind that was ever needed, and those of this place; its lanterns
   const shade = texture(gl, SHADE.w, SHADE.h, 'r8', { wrap: 'repeatX', mips: true }), fb = target(gl, [shade])
@@ -129,7 +135,7 @@ export function createProps(gl) {
     // The first visit to a place builds the models it needs.
     enter(place) {
       const all = layout(place); burning = place.look.uLamp[0] > 0 ? lights(all) : []; all.gull = burning.length ? [] : gulls          // gulls sleep at night
-      kinds = KINDS.flatMap(([name, model, how], i) => all[name].length ? [Object.assign(made[i] ??= kind(name, model(), how), { list: all[name] })] : [])
+      kinds = KINDS.flatMap(([name, model, how], i) => all[name]?.length || how?.loose ? [Object.assign(made[i] ??= kind(name, model(), how), { list: all[name] ?? [] })] : [])
     },
     // The lanterns nearest to x, three numbers each.
     lamps(x, origin) {
@@ -140,7 +146,7 @@ export function createProps(gl) {
     castShadows(sunDir) {
       fb.bind(); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.MIN); gl.disable(gl.CULL_FACE); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT)
       for (const k of kinds) {
-        if (k.flap || k.afloat || k.near) continue
+        if (k.flap || k.afloat || k.near || k.loose) continue
         k.n = 0; for (const p of k.list) put(k, p, p.x)
         send(k)
         for (const shift of [-WORLD, 0, WORLD]) { cast.use({ uSunDir: sunDir, uShift: shift, uTime: 0, uFlap: 0 }); k.m.draw(k.n) }
@@ -148,8 +154,8 @@ export function createProps(gl) {
       gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); shade.mipmap()
     },
     // view: the frame's eye and look direction in world space; origin: where the frame's x starts.
-    // flock: where the gulls circle; without it they fly along with the main crest.
-    draw(frame, { w, eye, at, waveX, flock, time }, origin) {
+    // flock: where the gulls circle; without it they fly along with the main crest. loose: lists of loose things by name.
+    draw(frame, { w, eye, at, waveX, flock, time, loose }, origin) {
       const dx = at[0] - eye[0], dz = at[2] - eye[2], l = Math.hypot(dx, dz) || 1
       for (const b of kinds.flatMap(k => k.afloat ? k.list : [])) {
         const y = (x, z) => waterAt(w, x, z, waveX), c = Math.cos(b.turn), s = Math.sin(b.turn), mid = y(b.x, b.z)
@@ -161,10 +167,10 @@ export function createProps(gl) {
         g.x = ox; g.z = oz; g.y = 8.5 + i * 0.9 + 2.5 * Math.sin(time * 0.21 + i * 1.9); g.turn = Math.atan2(vz, vx); g.roll = 0.35 * Math.sin(a * 0.73 + i); g.pitch = 0.1 * Math.cos(time * 0.21 + i * 1.9)
       })
       for (const k of kinds) {
-        k.n = 0
+        k.n = 0; if (k.loose) k.list = loose?.[k.name] ?? []
         for (const p of k.list) {
           // The nearest repeat of this thing, counting what lies ahead as nearer than what lies behind.
-          const x = k.flap ? p.x : p.x + WORLD * Math.round((eye[0] + dx / l * 330 - p.x) / WORLD), ex = x - eye[0], ez = p.z - eye[2], dist = Math.hypot(ex, ez)
+          const x = k.flap || k.loose ? p.x : p.x + WORLD * Math.round((eye[0] + dx / l * 330 - p.x) / WORLD), ex = x - eye[0], ez = p.z - eye[2], dist = Math.hypot(ex, ez)
           if (dist < k.near || dist >= k.far || (ex * dx + ez * dz) / l < -18 - dist * 0.05) continue
           put(k, p, x - origin)
         }

@@ -169,6 +169,29 @@ const ART = {
     disc(c, '#fff8e6', 0.052, -0.018, 0.0105); disc(c, dark, 0.055, -0.018, 0.006); stroke(c, dark, 0.004, bend([0.034, -0.03], [0.07, -0.028], [0.05, -0.042])); stroke(c, light, 0.003, bend([0.12, -0.01], [0.02, 0.1], [0.12, 0.08])); c.restore()
     stroke(c, gold, 0.006, rim(shape, 0.012), true); stroke(c, 'rgb(241 192 74 / .5)', 0.0025, rim(shape, 0.024), true)
   },
+
+  // Split bamboo in a twill, each strip over two and under two: across the bottom, then in rows round the sides, with a bound hoop for
+  // the rim. The outside is dark from the resin that keeps the sea out, under a worn band of blue paint. Seen from above, the sides
+  // are narrow rings (board.js).
+  'thung-chai'(c, { width: R }, deck) {
+    const rnd = random(12), tone = (colour, k) => `rgb(${colour.map(v => Math.min(255, v * k)).join(' ')})`, bamboo = deck ? [216, 172, 104] : [122, 82, 46], blue = [52, 128, 164], S = 0.033, ROWS = 9, N = 124, GAP = 0.05
+    const from = deck ? 0.6 : 0.55, ring = i => from + (0.734 - from) * (1 - (1 - Math.min(Math.max(i, 0) / ROWS, 1)) ** 1.5), spot = (r, a) => [r * Math.cos(a), r * Math.sin(a)], hoop = (r, w, colour) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.strokeStyle = colour; c.lineWidth = w; c.stroke() }
+    // Calls draw with the first cell of every strip that lies on top, and how many cells it covers each way.
+    const twill = (i0, i1, j0, j1, draw) => { for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) { const n = (i + j + 400) % 4; if (n === 0) draw(i, j, 1, 2); else if (n === 2) draw(i, j, 2, 1) } }
+    const strip = (at, colour, i, j, di, dj) => {        // at turns cells into metres; the ends dive under the next strip
+      const quad = (a, b, d, e) => [at(a, d), at(a, (d + e) / 2), at(a, e), at(b, e), at(b, (d + e) / 2), at(b, d)], [i0, i1, j0, j1] = [i + GAP, i + di - GAP, j + GAP, j + dj - GAP]
+      fill(c, tone(colour, 0.8 + 0.24 * rnd()), quad(i0, i1, j0, j1)); const end = 0.24; for (const far of [0, 1]) fill(c, 'rgb(46 22 4 / .34)', dj > di ? quad(i0, i1, far ? j1 - end : j0, far ? j1 : j0 + end) : quad(far ? i1 - end : i0, far ? i1 : i0 + end, j0, j1))
+    }
+    c.fillStyle = tone(bamboo, 0.36); c.fillRect(-R, -R, 2 * R, 2 * R)
+    twill(-20, 20, -20, 20, (i, j, di, dj) => { if (Math.hypot(i + di / 2, j + dj / 2) * S < from + S) strip((a, b) => [b * S, a * S], bamboo, i, j, di, dj) })
+    if (deck) for (const [x, z, l, w] of [[0, 0, 0.58, 0.028], [0.24, 0, 0.05, 0.53], [-0.3, 0, 0.05, 0.5]]) { c.fillStyle = 'rgb(40 20 4 / .5)'; c.fillRect(x - l - 0.007, z - w - 0.007, 2 * l + 0.014, 2 * w + 0.014); c.fillStyle = '#c08f52'; c.fillRect(x - l, z - w, 2 * l, 2 * w); c.fillStyle = 'rgb(255 236 190 / .3)'; c.fillRect(x - l, z - w, 2 * l, 0.012) }      // slats to stand on
+    c.save(); c.beginPath(); c.rect(-R, -R, 2 * R, 2 * R); c.arc(0, 0, from, 0, TAU, true); c.clip()
+    twill(-1, ROWS, 0, N, (i, j, di, dj) => strip((a, b) => spot(ring(a), b / N * TAU), !deck && i > 2 && i < 7 && rnd() > 0.05 ? blue : bamboo, i, j, di, dj)); c.restore()
+    // It gets darker towards the bottom.
+    if (deck) { const g = c.createRadialGradient(0, 0, 0.3, 0, 0, 0.74); for (const [t, k] of [[0, 0.16], [0.62, 0.42], [0.75, 0.4], [1, 0]]) g.addColorStop(t, `rgb(36 16 2 / ${k})`); c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R) }
+    hoop(from, 0.02, tone(bamboo, 0.7)); hoop(R - 0.025, 0.054, '#d9b26a'); hoop(R - 0.045, 0.004, '#8a5f2c'); hoop(R - 0.017, 0.003, '#a87838')
+    for (let i = 0; i < 44; i++) { const a = i / 44 * TAU; for (const k of [-1, 1]) stroke(c, '#5e3617', 0.007, [spot(R - 0.053, a - k * 0.016), spot(R, a + k * 0.016)]) }
+  },
 }
 
 // What one travels to a place for, on a card a metre wide and a metre and a half high. The horizon lies at SEA; the wave comes on top.
@@ -263,24 +286,26 @@ export function postcard({ id }, canvas) {
   for (const x of [0.2, 0.8]) { fill(c, '#8a6232', [[x - 0.028, 0], [x + 0.028, 0], [x + 0.022, 0.135], [x - 0.022, 0.135]]); fill(c, '#d2a868', [[x - 0.02, 0], [x + 0.012, 0], [x + 0.01, 0.128], [x - 0.016, 0.128]]) }
 }
 
-// Draws one side in a box of w by h pixels at (0, y), stretched to the board's length and EDGE either way.
+// How far to either side of the middle the drawing of a board reaches.
+export const reachOf = ({ deep, width }) => deep ? width : EDGE
+// Draws one side in a box of w by h pixels at (0, y), stretched to the board's length and that reach.
 function sheet(c, board, deck, y, w, h) {
-  c.save(); c.beginPath(); c.rect(0, y, w, h); c.clip(); c.translate(w / 2, y + h / 2); c.scale(w / 2 / board.shape.half, h / 2 / EDGE); c.lineJoin = c.lineCap = 'round'
+  c.save(); c.beginPath(); c.rect(0, y, w, h); c.clip(); c.translate(w / 2, y + h / 2); c.scale(w / 2 / board.shape.half, h / 2 / reachOf(board.shape)); c.lineJoin = c.lineCap = 'round'
   ART[board.id](c, board.shape, deck); c.restore()
 }
 // Both sides on one canvas for the graphics card: the deck in the upper half, the underside in the lower one.
-export const SHEET = { w: 2048, h: 1024, edge: EDGE }
+export const SHEET = { w: 2048, h: 1024 }
 export function deckSheet(board, canvas = document.createElement('canvas')) {
   canvas.width = SHEET.w; canvas.height = SHEET.h; const c = canvas.getContext('2d')
   sheet(c, board, true, 0, SHEET.w, SHEET.h / 2); sheet(c, board, false, SHEET.h / 2, SHEET.w, SHEET.h / 2)
   return canvas
 }
-// The board standing on its tail, deck towards the customer; the longest one fills the height.
+// The board standing on its tail, deck towards the customer; the longest one fills the height, and so does a basket.
 export function portrait(board, canvas, longest) {
-  const c = canvas.getContext('2d'), { width: w, height: h } = canvas, { shape } = board, k = h * 0.97 / 2 / longest
+  const c = canvas.getContext('2d'), { width: w, height: h } = canvas, { shape } = board, k = h * 0.97 / 2 / (shape.deep ? shape.half : longest)
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.translate(w / 2, h - (h * 0.015 + shape.half * k)); c.rotate(-Math.PI / 2); c.scale(k, k); c.lineJoin = c.lineCap = 'round'
   c.save(); trace(c, outline(shape)); c.clip(); ART[board.id](c, shape, true)
-  // Light from the left, falling off towards the right rail.
-  const g = c.createLinearGradient(0, -shape.width, 0, shape.width); for (const [t, colour] of [[0, 'rgb(255 255 255 / .1)'], [0.16, 'rgb(255 255 255 / .42)'], [0.3, 'rgb(255 255 255 / .04)'], [0.7, 'rgb(4 30 40 / 0)'], [1, 'rgb(4 30 40 / .5)']]) g.addColorStop(t, colour)
+  // Light from the left, falling off towards the right rail; in a basket it falls on the far side.
+  const g = c.createLinearGradient(0, -shape.width, 0, shape.width); for (const [t, colour] of shape.deep ? [[0, 'rgb(30 14 2 / .5)'], [0.3, 'rgb(30 14 2 / .12)'], [0.72, 'rgb(255 236 190 / 0)'], [1, 'rgb(255 236 190 / .4)']] : [[0, 'rgb(255 255 255 / .1)'], [0.16, 'rgb(255 255 255 / .42)'], [0.3, 'rgb(255 255 255 / .04)'], [0.7, 'rgb(4 30 40 / 0)'], [1, 'rgb(4 30 40 / .5)']]) g.addColorStop(t, colour)
   c.fillStyle = g; c.fillRect(-shape.half, -shape.width, 2 * shape.half, 2 * shape.width); c.restore()
 }
