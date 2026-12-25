@@ -46,13 +46,37 @@ Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabe
 
 <img src="https://one61-surf.vercel.app/docs/shop.jpg" width="100%" alt="The shop. Six boards lean on a bamboo rail with their prices in shells. On the beach the surfer, in a flowered shirt, a conical hat and a string of flowers, holds a white board painted with blue lotus flowers.">
 
-Turns, tubes and jumps earn shells, the coins of this beach: one for every 100 points. Points for distance earn none. Press <kbd>C</kbd> to open the shop. Click anything to try it on before you buy it, and drag the surfer to see the back.
+Turns, tubes and jumps earn shells, the coins of this game: one for every 100 points. Points for distance earn none. Press <kbd>C</kbd> to open the shop. Click anything to try it before you buy it, and drag the surfer to see the back.
 
 - **Five more boards.** Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere.
 - **Six sets of clothes**, from a sailor's shirt to an *áo bà ba*, the shirt of the Mekong delta.
 - **Five accessories:** a checked scarf, sunglasses, a conical hat, a string of flowers and a rubber duck. Wear as many at once as you like. The scarf and the flowers swing with every turn and fly up when you jump.
+- **Three more places to surf**, shown below.
 
 Clothes and accessories are only for looks. Shells and purchases stay in your browser, next to your best score. Clearing the site's data removes them.
+
+## Surf somewhere else
+
+<img src="https://one61-surf.vercel.app/docs/ha-long.jpg" width="100%" alt="A surfer turns on top of a jade green wave in Hạ Long Bay. Limestone islands, a junk with brown sails and the two rocks called Trống Mái stand in the morning mist.">
+
+You start on a beach with coconut palms. The shop sells three more places, and each comes with waves of its own:
+
+- **Hạ Long Bay** (*Vịnh Hạ Long*, 1,200 shells). Limestone islands in the morning mist, the two rocks called *Trống Mái*, junks with brown sails and a floating village. The waves are small and gentle.
+- **The island of black sand** (*Đảo cát đen*, 600 shells). A volcano smokes over the bay. The waves are the biggest of all, with wide, steep tubes.
+- **The glowing night** (*Đêm dạ quang*, 900 shells). Plankton lights up blue wherever the water breaks and wherever your board has passed, under the moon and the Milky Way.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/volcano.jpg" alt="A surfer under the curling lip of a deep blue wave, with a smoking volcano behind"></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/night.jpg" alt="A surfer at night on a wave whose foam glows blue, under the moon and stars"></td>
+  </tr>
+  <tr>
+    <td align="center">Ride below a smoking volcano</td>
+    <td align="center">Light up the water at night</td>
+  </tr>
+</table>
+
+Pick a place in the shop, and a wall of foam rolls over the screen. Behind it you stand on the new beach, before you have paid anything. Drag to look around. The seabed panel works everywhere, so you can reshape these waves too.
 
 ## Controls
 
@@ -124,7 +148,7 @@ The site is static, and every push to `main` goes live on Vercel.
 npm test
 ```
 
-The tests run in Node, without a browser. They cover the wave, riding, scoring, the shop and what it saves, the cameras, the rider's body and what hangs on it, keys and touch, and sound.
+The tests run in Node, without a browser. They cover the wave, riding, scoring, the shop and what it saves, the four places, the cameras, the rider's body and what hangs on it, keys and touch, and sound.
 
 Two more pages need a browser while `npm start` is running:
 
@@ -145,7 +169,8 @@ Two more pages need a browser while `npm start` is running:
 | `extras.js`, `dangle.js` | the accessories, and how the scarf and the flowers swing |
 | `gear.js`, `locker.js`, `shop.js`, `showroom.js` | what the shop sells, what the player owns, the shop's panel and its place on the beach |
 | `spray.js`, `wake.js` | spray and the trail behind the board |
-| `props.js`, `models.js` | palms, basket boats, umbrellas and people on the beach |
+| `scenes.js`, `rocks.js`, `crossing.js` | what makes each place different, the islands and the volcano, and the wall of foam that hides the move to another place |
+| `props.js`, `models.js` | palms, boats, houses, umbrellas and people |
 | `camera.js`, `shots.js`, `pilot.js` | the cameras behind and in front of the player; the cameras and the autopilot of the title screen |
 | `governor.js` | keeps the frame rate steady by changing the resolution |
 | `lab.js`, `hud.js`, `input.js`, `audio.js` | the seabed panel, the text on the screen, keys and touch, sound |
