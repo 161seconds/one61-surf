@@ -60,6 +60,7 @@ export function createShop(locker, { photo, bought }) {
     door.addEventListener('change', () => { aisle = kind; refresh() })
     $('aisles').append(make('label', {}, door, make('span', { textContent: name })))
     const many = kind === 'extra', rack = make('div', { className: 'rack' }); rack.dataset.kind = kind; rack.setAttribute('role', many ? 'group' : 'radiogroup'); rack.setAttribute('aria-label', name)
+    rack.addEventListener('wheel', e => { if (!e.deltaX) rack.scrollLeft += e.deltaY }, { passive: true })      // where a rack slides sideways, a mouse can slide it too
     for (const article of SHELVES[kind]) {
       const input = make('input', { type: many ? 'checkbox' : 'radio', name: kind, value: article.id, className: 'sr' }), [wide, tall] = sizeOf(kind, article), canvas = make('canvas', { width: wide * PX, height: tall * PX }), price = make('span', { className: 'tag' })
       canvas.setAttribute('aria-hidden', 'true'); canvas.style.setProperty('--tall', tall); input.addEventListener('change', () => { fitting.pick(kind, article.id); refresh() })

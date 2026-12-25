@@ -53,7 +53,7 @@ Press <kbd>C</kbd> to open the shop. Click anything to try it before you buy it,
 - **Six more boards.** Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere. The most expensive one is not a board at all: it is a *thúng chai*, the round bamboo boat of Vietnamese fishermen.
 - **Six sets of clothes**, from a sailor's shirt to an *áo bà ba*, the shirt of the Mekong delta.
 - **Five accessories:** a checked scarf, sunglasses, a conical hat, a string of flowers and a rubber duck. Wear as many at once as you like. The scarf and the flowers swing with every turn and fly up when you jump.
-- **Three more places to surf**, shown below.
+- **More places to surf**, shown below.
 
 Clothes and accessories are only for looks. Shells and purchases stay in your browser, next to your best score. Clearing the site's data removes them.
 
