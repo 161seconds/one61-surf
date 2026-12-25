@@ -49,6 +49,19 @@ for (const [name, strand, closed] of [['a tail', tail(), false], ['a loop of flo
   // When an arm sweeps through in the middle of a trick a gap of three centimetres may give by one of them for a frame or two.
   off.sort((a, b) => a - b); assert.ok(off[Math.floor(off.length * 0.95)] < 0.1 && off.at(-1) < 0.35, `a gap is off by ${(off.at(-1) * 100).toFixed(0)}%`); assert.ok(inside < 0.02, `a point went ${(inside * 1000).toFixed(0)} mm into the body`)
 })
+// A cloth of nine by twelve points, held along its upper edge, that hangs down the back.
+const ACROSS = 9, cape = (more = {}) => ({ across: ACROSS, rest: Array.from({ length: 108 }, (_, i) => { const s = i % ACROSS / 4 - 1, k = Math.floor(i / ACROSS) / 11; return [s * (0.15 + 0.2 * k), 1.45 - 0.8 * k, -0.14 - 0.03 * k] }), held: i => i < ACROSS, holder: CHEST, drag: 4, room: 0.02, ...more })
+test('a cloth keeps its threads through a whole ride and stays outside the body', () => {
+  const { rest, held } = cape(), pairs = rest.flatMap((_, i) => [...(i + 1) % ACROSS ? [[i, i + 1]] : [], ...i + ACROSS < rest.length ? [[i, i + ACROSS]] : []]).filter(([a, b]) => !(held(a) && held(b))), want = pairs.map(([a, b]) => len(rest[a], rest[b])), off = []; let inside = 0
+  ride(cape(), 30, { each(d, m) { off.push(Math.max(...pairs.map(([a, b], i) => len(at(d.points, a), at(d.points, b)) / want[i] - 1))); spots(d).forEach((p, i) => { assert.ok(p.every(Number.isFinite)); if (!held(i)) inside = Math.max(inside, depth(m, p)) }) } })
+  // An arm that sweeps up under it in a trick may pull one thread out for a frame or two.
+  off.sort((a, b) => a - b); assert.ok(off[Math.floor(off.length * 0.95)] < 0.32 && off.at(-1) < 0.9, `a thread is ${(off[Math.floor(off.length * 0.95)] * 100).toFixed(0)}% too long, ${(off.at(-1) * 100).toFixed(0)}% at worst`); assert.ok(inside < 0.025, `a point went ${(inside * 1000).toFixed(0)} mm into the body`)
+})
+test('a cloth is as calm on slow computers as on fast screens', () => { for (const dt of [1 / 20, 1 / 30, 1 / 144]) ride(cape(), 6, { dt, each(d) { for (const x of d.points) assert.ok(Math.abs(x) < 1.1, `${x} m from the neck at ${(1 / dt).toFixed(0)} frames`) } }) })
+test('something else that is worn can stand in the way of a cloth', () => {
+  const m = body(), bar = (x, y, z) => Math.hypot(y - 1.05, z + 0.12) - 0.1, hang = more => { const d = createDangle(cape()); for (let i = 0; i < 90; i++) d.update(m, CALM, 1 / 60, CALM, 0, more); return Math.min(...spots(d).map(p => bar(...p))) }
+  assert.ok(hang([]) < -0.03, 'nothing there: it hangs straight down'); assert.ok(hang([{ id: CHEST, at: bar }]) > -0.005, `${hang([{ id: CHEST, at: bar }])}`)
+})
 test('at speed a tail streams out behind the rider, and it flutters', () => {
   let back = 0, n = 0, sway = 0, last = null
   ride(tail(), 12, { each(d, m, r, t) { if (t < 1 || r.air) return; const a = at(d.points, 0), b = at(d.points, 9), v = Math.hypot(r.vx, r.vz), along = ((b[0] - a[0]) * r.vx + (b[2] - a[2]) * r.vz) / v; back += along; n++; if (last !== null) sway += Math.abs(b[1] - last); last = b[1] } })
