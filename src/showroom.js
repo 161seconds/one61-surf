@@ -68,7 +68,11 @@ export function createShowroom({ still = false } = {}) {
       pose.board = { pos: put(b.pos), fwd: dir(b.fwd), up: dir(b.up), right: dir(b.right) }; pose.centre = place([0, 1.1, 0])
 
       // The camera looks at the middle of what is for sale and stands as far back as the free part of the window asks for.
-      const wide = w > h, long = 2 * board.shape.half - manner(board.shape).sunk, [tall, broad, mid] = { board: [mix(2.5, long, 0.7) / 2 + 0.06, board.shape.deep ? wide ? 0.94 : 1.1 : 0.46, [mix(SURFER, b.pos[0], 0.72), long / 2, b.pos[2]]], outfit: [0.99, 0.46, [SURFER, 0.9, 0]], extra: [0.55, 0.4, [SURFER, 1.36, 0]] }[goods]
+      const wide = w > h, long = 2 * board.shape.half - manner(board.shape).sunk, [tall, broad, mid] = {
+        board: [mix(2.5, long, 0.7) / 2 + 0.06, board.shape.deep ? wide ? 0.94 : 1.1 : 0.46, [mix(SURFER, b.pos[0], 0.72), long / 2, b.pos[2]]],
+        outfit: [0.99, 0.46, [SURFER, 0.9, 0]],
+        extra: [0.55, 0.4, [SURFER, 1.36, 0]],
+      }[goods]
       const T = Math.tan(lens(FOV, w, h) / 2), need = Math.max(tall / (T * (wide ? 0.9 : 0.44)), broad / (T * w / h * (wide ? 0.42 : 0.9))) + 0.12
       far += (need - far) * k; focus = focus.map((x, i) => x + (round(mid)[i] - x) * k); fresh = false
       // way: where the customer looks, turning from the land by way of the direction one surfs in out to sea.
