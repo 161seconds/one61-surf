@@ -52,10 +52,21 @@ Press <kbd>C</kbd> to open the shop. Click anything to try it before you buy it,
 
 - **Six more boards.** Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere. The most expensive one is not a board at all: it is a *thúng chai*, the round bamboo boat of Vietnamese fishermen.
 - **Six sets of clothes**, from a sailor's shirt to an *áo bà ba*, the shirt of the Mekong delta.
-- **Five accessories:** a checked scarf, sunglasses, a conical hat, a string of flowers and a rubber duck. Wear as many at once as you like. The scarf and the flowers swing with every turn and fly up when you jump.
-- **Three more places to surf**, shown below.
+- **Eleven accessories**, from a pair of plastic sandals to the lion's head of the Mid-Autumn Festival. Wear one on each part of the body, seven at once. The scarf, the flowers and the peacock blanket swing with every turn and fly up when you jump. The star lantern shines in the dark.
+- **More places to surf**, shown below.
 
 Clothes and accessories are only for looks. Shells and purchases stay in your browser, next to your best score. Clearing the site's data removes them.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/lion.jpg" alt="The surfer in a blue and white tracksuit under the lip of a turquoise wave, wearing the big red head of a festival lion and looking out of its mouth"></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/lantern.jpg" alt="The surfer at night on a glowing blue wave, with a star lantern on the back that lights up the striped shirt and the board"></td>
+  </tr>
+  <tr>
+    <td align="center">Take the lion dance to sea</td>
+    <td align="center">Or carry your own light</td>
+  </tr>
+</table>
 
 ## Show off your best trick
 
@@ -191,7 +202,7 @@ Two more pages need a browser while `npm start` is running:
 | `render.js`, `water.js`, `sky.js`, `beach.js`, `post.js` | the order of drawing and each layer of the picture |
 | `ocean.js` | the ripples on the water |
 | `surfer.js`, `body.js`, `pose.js`, `board.js`, `paint.js` | the rider's body and clothes, the boards and the artwork on them |
-| `extras.js`, `dangle.js` | the accessories, and how the scarf and the flowers swing |
+| `extras.js`, `dangle.js` | the accessories, and how the scarf, the flowers and the blanket swing |
 | `gear.js`, `locker.js`, `shop.js`, `showroom.js` | what the shop sells, what the player owns, the shop's panel and its place on the beach |
 | `shells.js`, `tasks.js` | the shells on the wave and the three jobs of a ride |
 | `reel.js`, `replay.js`, `encore.js`, `print.js` | the film of the best trick: what is remembered, how it is shown, the photo and the video |

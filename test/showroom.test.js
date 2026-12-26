@@ -49,6 +49,27 @@ for (const size of WINDOWS) for (const aisle of ['board', 'outfit', 'extra']) te
     const ys = spots.map(p => p.y); if (aisle !== 'board') assert.ok(Math.max(...ys) - Math.min(...ys) > (tall ? 0.7 : 1.45), `only ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)} high`)
   }
 })
+// 1 when the chest of the surfer faces the customer, -1 when it is their back.
+const facing = ({ pose, view }) => { const [l, r, top, low] = ['shL', 'shR', 'neck', 'chest'].map(n => at(pose, n)), a = l.map((x, k) => x - r[k]), b = top.map((x, k) => x - low[k]), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], to = view.eye.map((x, k) => x - low[k]); return (n[0] * to[0] + n[1] * to[1] + n[2] * to[2]) / Math.hypot(...n) / Math.hypot(...to) }
+test('what is worn on the back is shown from behind, everything else from the front', () => {
+  for (const still of [false, true]) {
+    const room = createShowroom({ still }), pick = (id, more) => look(room, 3, { aisle: 'extra', card: find('extra', id), extras: id ? [find('extra', id)] : [], ...more }); room.open(300)
+    pick(); assert.ok(facing(room) > 0.7); pick('mai-rua'); assert.ok(facing(room) < -0.6, `${facing(room)}`); pick('chan-cong'); assert.ok(facing(room) < -0.6); pick('kinh-lan'); assert.ok(facing(room) > 0.7)
+    pick('den-ong-sao'); room.turn(Math.PI); pick('den-ong-sao'); assert.ok(facing(room) > 0.5, 'a drag still turns them round'); pick('den-ong-sao', { aisle: 'outfit' }); assert.ok(facing(room) > 0.7, 'clothes are looked at from the front')
+  }
+})
+for (const size of WINDOWS) test(`${size.w}x${size.h}: what was picked last is in the free part of the window, large enough to be looked at`, () => {
+  const tall = size.h > size.w, joints = { feet: ['anL', 'anR', 'toL', 'toR'], head: ['head', 'neck'], back: ['neck', 'pelvis'], eyes: ['face'] }
+  for (const card of EXTRAS.filter(e => joints[e.on])) {
+    const worn = { ...size, aisle: 'extra', card, extras: [card] }, room = open(worn, 3), high = { head: [0.36], back: [0.5] }[card.on] ?? []
+    for (const p of [...joints[card.on].map(n => at(room.pose, n)), ...high.map(h => at(room.pose, 'neck').map((x, k) => x + (k === 1 ? h : 0)))].map(p => seen(room, p, size))) { assert.ok(p.front && Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.98, `${card.id} at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`); assert.ok(tall ? p.y > -0.12 : p.x > -0.06, `${card.id} is under the words: ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`) }
+    if (card.on === 'feet') { const [a, k] = ['anL', 'knL'].map(n => seen(room, at(room.pose, n), size).y); assert.ok(k - a > 0.45 * (tall ? 0.5 : 1), `a shin is only ${(k - a).toFixed(2)} high`) }
+  }
+})
+test('in sandals the surfer stands on the sand, not in it', () => {
+  const high = extras => { const { pose } = open({ extras }, 3); return ['L', 'R'].map(s => { const p = at(pose, 'an' + s); return p[1] - landHeight(p[0], p[2]) }) }, bare = high([]), shod = high([find('extra', 'dep-to-ong')])
+  shod.forEach((y, i) => assert.ok(y - bare[i] > 0.022 && y - bare[i] < 0.036, `${(y - bare[i]).toFixed(3)} m higher`))
+})
 test('with the rubber duck on, no arm goes through the ring, whatever board is held', () => {
   for (const board of BOARDS) {
     const extras = [find('extra', 'phao-vit')], { pose } = open({ board, extras, aisle: 'extra' }, 3), rig = createRig(), neck = rig.update(pose, { extras }, DT), m = rig.places.subarray(PLACES.waist * 12, PLACES.waist * 12 + 12)

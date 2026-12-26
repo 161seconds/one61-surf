@@ -38,7 +38,8 @@ export function createPose() {
   const put = (n, p) => joints.set(p, J[n] * 3)
   let fresh = true, up, roll, pitch, felt, lastV, hip, hipV, turn, tube, tuck, hands, t, doll, heading, twist
   const pose = { joints, board, reset() { fresh = true; doll = null },
-    update(r, dt) {
+    // sole: how far what is worn on the feet lifts them.
+    update(r, dt, sole = 0) {
       if (r.state === 'fall' && !fresh) return tumble(r, dt)
       if (fresh) { up = [r.nx, r.ny, r.nz]; roll = 0; pitch = 0.05; felt = [0, 9.8, 0]; lastV = [r.vx, r.vy, r.vz]; hip = 0.74; hipV = 0; turn = 0; tube = 0; tuck = 0; hands = null; t = 0; doll = null; heading = r.yaw + r.spin; twist = 0 }
       t += dt
@@ -67,7 +68,7 @@ export function createPose() {
       hipV += ((want - hip) * 170 - hipV * 19) * dt; hip = clamp(hip + hipV * dt, 0.4, 0.88)
 
       // Stance: right foot in front, toes and chest towards the wave.
-      const wave = scale(side, -1), centre = board.pos, foot = (along, across) => add(add(add(centre, f, along), side, across), u, 0.115)
+      const wave = scale(side, -1), centre = board.pos, foot = (along, across) => add(add(add(centre, f, along), side, across), u, 0.115 + sole)
       const anR = foot(feet[0], 0.055), anL = foot(feet[1], 0.05), toR = norm(add(scale(wave, 0.8), f, 0.6)), toL = norm(add(scale(wave, 1), f, -0.12))
       const lean = norm(add(scale(u, 0.62), norm(felt), 0.38 * (1 - tuck)))
       const turnTo = (angle, n) => flat(add(scale(wave, Math.cos(angle)), f, Math.sin(angle)), n)

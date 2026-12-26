@@ -15,13 +15,14 @@ export function createFitting(locker) {
   let tried = {}, more = new Set(), last = null                      // the board, the outfit and the place being tried, the extras, the extra picked last
   const off = kind => { const { [kind]: _, ...rest } = tried; tried = rest }
   const pickExtra = extra => {
-    const { extras } = locker.wearing, asked = last === extra; last = extra
-    if (locker.wear('extra', extra.id, !extras.includes(extra))) return
+    const asked = last === extra, seen = fitting.on.extras.includes(extra), clear = () => { for (const e of more) if (e.on === extra.on) more.delete(e) }; last = extra
+    if (locker.wear('extra', extra.id, !seen)) return clear()
     // Something only tried on shows its price before it comes off, or it could not be bought without taking it off first.
-    if (asked && more.has(extra)) more.delete(extra); else more.add(extra)
+    if (asked && more.has(extra)) more.delete(extra); else { clear(); more.add(extra) }
   }
   const fitting = {
-    get on() { const { extras, ...rest } = locker.wearing; return { ...rest, ...tried, extras: EXTRAS.filter(a => extras.includes(a) || more.has(a)) } },
+    // What is tried on covers what is worn in the same place.
+    get on() { const { extras, ...rest } = locker.wearing, taken = new Set([...more].map(e => e.on)); return { ...rest, ...tried, extras: EXTRAS.filter(a => more.has(a) || extras.includes(a) && !taken.has(a.on)) } },
     // The article the card is about; null until an extra is picked.
     card: kind => kind === 'extra' ? last : fitting.on[kind],
     // Owned things are worn at once, the rest is tried on. Extras come off again when they are picked twice.
@@ -60,6 +61,7 @@ export function createShop(locker, { photo, bought }) {
     door.addEventListener('change', () => { aisle = kind; refresh() })
     $('aisles').append(make('label', {}, door, make('span', { textContent: name })))
     const many = kind === 'extra', rack = make('div', { className: 'rack' }); rack.dataset.kind = kind; rack.setAttribute('role', many ? 'group' : 'radiogroup'); rack.setAttribute('aria-label', name)
+    rack.addEventListener('wheel', e => { if (!e.deltaX) rack.scrollLeft += e.deltaY }, { passive: true })      // where a rack slides sideways, a mouse can slide it too
     for (const article of SHELVES[kind]) {
       const input = make('input', { type: many ? 'checkbox' : 'radio', name: kind, value: article.id, className: 'sr' }), [wide, tall] = sizeOf(kind, article), canvas = make('canvas', { width: wide * PX, height: tall * PX }), price = make('span', { className: 'tag' })
       canvas.setAttribute('aria-hidden', 'true'); canvas.style.setProperty('--tall', tall); input.addEventListener('change', () => { fitting.pick(kind, article.id); refresh() })
@@ -90,7 +92,7 @@ export function createShop(locker, { photo, bought }) {
   }
 
   return {
-    get on() { return fitting.on }, get aisle() { return aisle },
+    get on() { return fitting.on }, get aisle() { return aisle }, get card() { return fitting.card(aisle) },
     open() {
       refresh(); const at = items.find(i => i.input.checked && i.kind === aisle)          // somebody without extras starts at the name of the aisle
       ;(at?.input ?? $('aisles').querySelector(':checked')).focus({ preventScroll: true }); at?.label.scrollIntoView({ block: 'nearest', inline: 'center' })

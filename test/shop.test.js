@@ -66,6 +66,18 @@ test('an extra that is owned goes on and off with every pick, and stays that way
   const { locker, fitting } = withCoins(300); fitting.pick('extra', 'non-la'); fitting.buy('extra'); fitting.pick('extra', 'kinh-den'); fitting.pick('extra', 'non-la'); assert.deepEqual(extras(fitting), ['kinh-den'], 'off at once, whatever the card showed'); assert.deepEqual(locker.wearing.extras, [])
   fitting.pick('extra', 'non-la'); fitting.leave(); assert.deepEqual(extras(fitting), ['non-la'])
 })
+test('trying something on covers what is worn in the same place, and leaving brings that back', () => {
+  const { locker, fitting } = withCoins(400); for (const id of ['non-la', 'khan-ran']) { fitting.pick('extra', id); fitting.buy('extra') }
+  fitting.pick('extra', 'dau-lan'); assert.deepEqual(extras(fitting), ['khan-ran', 'dau-lan']); assert.deepEqual(locker.wearing.extras.map(a => a.id), ['khan-ran', 'non-la'], 'nothing changed in the locker'); fitting.leave(); assert.deepEqual(extras(fitting), ['khan-ran', 'non-la'])
+})
+test('picking what is owned and covered brings it into sight again', () => {
+  const { locker, fitting } = withCoins(400); fitting.pick('extra', 'non-la'); fitting.buy('extra'); fitting.pick('extra', 'dau-lan'); fitting.pick('extra', 'non-la')
+  assert.deepEqual(extras(fitting), ['non-la'], 'on, not off'); assert.deepEqual(locker.wearing.extras.map(a => a.id), ['non-la']); fitting.pick('extra', 'non-la'); assert.deepEqual(extras(fitting), [])
+})
+test('of two things tried on for the same place the second one stays, and can be bought', () => {
+  const { locker, fitting } = withCoins(700); for (const id of ['mai-rua', 'phao-vit', 'den-ong-sao']) fitting.pick('extra', id)
+  assert.deepEqual(extras(fitting), ['den-ong-sao', 'phao-vit']); assert.equal(fitting.buy('extra'), true); assert.equal(locker.coins, 420); assert.deepEqual(extras(fitting), ['den-ong-sao', 'phao-vit'])
+})
 test('without enough coins an extra stays on for another look only', () => { const { locker, fitting } = withCoins(149); fitting.pick('extra', 'non-la'); assert.equal(fitting.buy('extra'), false); assert.deepEqual(extras(fitting), ['non-la']); assert.equal(locker.coins, 149); assert.deepEqual(locker.wearing.extras, []) })
 test('the tag of an extra says whether it is worn, owned or for sale', () => {
   const { locker, fitting } = withCoins(300), say = id => tag('extra', find('extra', id), locker); fitting.pick('extra', 'non-la'); assert.equal(say('non-la'), '150', 'only tried on'); fitting.buy('extra'); assert.deepEqual(['non-la', 'phao-vit'].map(say), ['Đang dùng', '350'])

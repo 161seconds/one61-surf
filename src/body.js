@@ -80,19 +80,19 @@ function shapes() {
   both('foot', 'cap', [B.toL[0] - 0.018, B.toL[1], B.toL[2]], [B.toL[0] - 0.016, B.toL[1] - 0.008, B.toL[2] + 0.062], 0.024, 0.017); both('foot', 'cap', [B.toL[0] + 0.018, B.toL[1], B.toL[2] - 0.01], [B.toL[0] + 0.024, B.toL[1] - 0.008, B.toL[2] + 0.034], 0.024, 0.016)
   return list.map(([bone, kind, a, b, ra, rb]) => {
     const id = BONES.indexOf(bone)
-    if (kind === 'ell') return { id, at: (x, y, z) => {
+    if (kind === 'ell') return { id, ball: [...a, Math.max(...b), Math.max(...b) / Math.min(...b)], at: (x, y, z) => {
       const px = (x - a[0]) / b[0], py = (y - a[1]) / b[1], pz = (z - a[2]) / b[2], k = hyp(px, py, pz)
       return k < 1e-6 ? -Math.min(...b) : k * (k - 1) / hyp(px / b[0], py / b[1], pz / b[2])
     } }
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l2 = dx * dx + dy * dy + dz * dz
-    return { id, at: (x, y, z) => {
+    return { id, ball: [...mid(a, b, 0.5), Math.sqrt(l2) / 2 + Math.max(ra, rb), 1], at: (x, y, z) => {
       x -= a[0]; y -= a[1]; z -= a[2]; const t = Math.min(1, Math.max(0, (x * dx + y * dy + z * dz) / l2))
       return hyp(x - t * dx, y - t * dy, z - t * dz) - ra - (rb - ra) * t
     } }
   })
 }
 
-export const PARTS = shapes()                                   // { id: the bone that carries it, at(x, y, z): metres to its skin, less than 0 inside }
+export const PARTS = shapes()                                   // { id: the bone that carries it, at(x, y, z): metres to its skin, less than 0 inside, ball: middle, radius and k; nothing outside a ball of radius + k d is nearer than d }
 const MELT = 75
 // Metres from a point to the skin of all these parts melted together.
 const melted = parts => (x, y, z) => { let sum = 1e-30; for (const p of parts) sum += Math.exp(-MELT * p.at(x, y, z)); return -Math.log(sum) / MELT }

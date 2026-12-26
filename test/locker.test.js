@@ -47,6 +47,15 @@ test('several extras are worn at once, and each comes off without the others', (
   assert.equal(l.coins, 700); assert.deepEqual(names(l), ['khan-ran', 'kinh-den', 'non-la'], 'in the order of the shelf'); assert.equal(l.wear('extra', 'kinh-den', false), true); assert.deepEqual(names(createLocker(store)), ['khan-ran', 'non-la'])
   assert.ok(l.has('extra', 'kinh-den'), 'taken off, not given back'); l.wear('extra', 'kinh-den'); l.wear('extra', 'kinh-den'); assert.deepEqual(names(l), ['khan-ran', 'kinh-den', 'non-la']); assert.equal(l.wearing.outfit.id, 'co-do')
 })
+test('one thing fits in each place on the body: what is put on last stays, the rest is not touched', () => {
+  const store = rich(1000), l = createLocker(store); for (const id of ['khan-ran', 'kinh-den', 'kinh-lan']) assert.equal(l.buy('extra', id), true)
+  assert.deepEqual(names(l), ['khan-ran', 'kinh-lan'], 'the mask takes the place of the sunglasses'); assert.ok(l.has('extra', 'kinh-den'), 'they still belong to the player')
+  l.wear('extra', 'kinh-den'); assert.deepEqual(names(createLocker(store)), ['khan-ran', 'kinh-den']); l.wear('extra', 'kinh-den', false); assert.deepEqual(names(l), ['khan-ran'], 'taking one off does not bring the other back')
+})
+test('a save that wears two things in one place shows the one that was put on last', () => {
+  const owned = ['non-la', 'dau-lan', 'khan-ran']; assert.deepEqual(names(createLocker(rich(0, { owned, extras: ['non-la', 'khan-ran', 'dau-lan'] }))), ['khan-ran', 'dau-lan']); assert.deepEqual(names(createLocker(rich(0, { owned, extras: ['dau-lan', 'non-la'] }))), ['non-la'])
+  assert.deepEqual(names(createLocker(rich(0, { owned: ['non-la'], extras: ['non-la', 'dau-lan'] }))), ['non-la'], 'what was never paid for takes no place')
+})
 test('an extra that was not paid for cannot be worn', () => {
   const l = createLocker(rich(59)); assert.equal(l.wear('extra', 'non-la'), false); assert.equal(l.buy('extra', 'khan-ran'), false); assert.deepEqual(names(l), []); assert.equal(l.coins, 59)
   assert.deepEqual(names(createLocker(rich(0, { extras: ['phao-vit'] }))), [], 'worn but never bought')

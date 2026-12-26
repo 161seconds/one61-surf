@@ -5,7 +5,7 @@
 <script type="module">
 import { createRenderer } from '../src/render.js'
 import { makeSwell, crestX, restAt } from '../src/wave.js'
-import { find } from '../src/gear.js'
+import { find, soleOf } from '../src/gear.js'
 import { manner } from '../src/board.js'
 import { lens } from '../src/camera.js'
 import { J } from '../src/body.js'
@@ -32,7 +32,7 @@ try {
       const events = []; for (let k = 0; k < 2; k++) { step(r, (o.keys ?? pilot)(r), 1 / 120); events.push(...r.events) }
       if (o.shells) { shells.update(r, 1 / 60); loose.shell = shells.all }
       if (o.pod) { r.combo = 5; events.push(...pod.update(r, 1 / 60, !!o.front)); loose.dolphin = window.leaps = school(pod.leaps, r.t) }
-      pose.update(r, 1 / 60); cam.update(r, 1 / 60, [0, 1, 2].map(k => pose.joints[J.chest * 3 + k])); drops.update(r, pose, events, 1 / 60); R.rig.update(pose, dressed(o), 1 / 60); if (i > seconds * 60 - 400) R.wake.update(mark(), [0, 0], 1 / 60)
+      pose.update(r, 1 / 60, soleOf(dressed(o).extras)); cam.update(r, 1 / 60, [0, 1, 2].map(k => pose.joints[J.chest * 3 + k])); drops.update(r, pose, events, 1 / 60); R.rig.update(pose, dressed(o), 1 / 60); if (i > seconds * 60 - 400) R.wake.update(mark(), [0, 0], 1 / 60)
     }
     window.other = null
     if (o.ghost) {
@@ -55,7 +55,7 @@ try {
     const { createShowroom } = await import('../src/showroom.js'), { aside, lens } = await import('../src/camera.js'), room = createShowroom(), w = innerWidth, h = innerHeight, gear = dressed(o)
     if (o.facing !== undefined) gear.scene = { ...here, facing: o.facing }
     let waveX = 300; room.open(300); for (let t = 0; t < (o.seconds ?? 2); t += 1 / 60) { room.update(1 / 60, { ...gear, aisle: o.aisle ?? 'outfit', w, h }); if (!t) room.turn(o.turn ?? 0); if (o.aisle === 'scene') waveX = room.wave(1 / 60, gear.scene, window.w); R.rig.update(room.pose, gear, 1 / 60) }
-    const v = { ...room.view, ...(o.close >= 0 && { eye: room.view.eye.map((x, i) => room.pose.joints[o.close * 3 + i] + (x - room.view.at[i]) * (o.near ?? 0.25)), at: [0, 1, 2].map(i => room.pose.joints[o.close * 3 + i]) }) }
+    const v = { ...room.view, ...(o.close >= 0 && { eye: room.view.eye.map((x, i) => room.pose.joints[o.close * 3 + i] + (i === 1 ? o.rise ?? 0 : 0) + (x - room.view.at[i]) * (o.near ?? 0.25)), at: [0, 1, 2].map(i => room.pose.joints[o.close * 3 + i] + (i === 1 ? o.rise ?? 0 : 0)) }) }
     R.draw({ ...v, fov: lens(v.fov, w, h), shift: o.close >= 0 ? [0, 0] : aside('shop', false, w, h), waveX, center: 50, time: 20 + (o.seconds ?? 2), exposure: o.exposure, pose: room.pose, gear, ...o.view }, canvas.width, canvas.height, o.scale ?? 1)
   }
   window.bench = (n = 60, o) => { draw(o); R.gl.finish(); const px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { r.t += 1 / 60; draw(o); R.gl.readPixels(0, 0, 1, 1, R.gl.RGBA, R.gl.UNSIGNED_BYTE, px) } return (performance.now() - t) / n }

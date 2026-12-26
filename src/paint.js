@@ -1,4 +1,4 @@
-// The artwork on the boards. Everything is drawn with a 2D canvas, in metres: nose to the right, right rail at the bottom.
+// The artwork on the boards and what else is painted by hand. Everything is drawn with a 2D canvas, the boards in metres: nose to the right, right rail at the bottom.
 // The same drawing is wrapped round the board in the scene and shown in the shop.
 import { outline } from './board.js'
 import { mix, random } from './math.js'
@@ -293,6 +293,39 @@ function sheet(c, board, deck, y, w, h) {
   c.save(); c.beginPath(); c.rect(0, y, w, h); c.clip(); c.translate(w / 2, y + h / 2); c.scale(w / 2 / board.shape.half, h / 2 / reachOf(board.shape)); c.lineJoin = c.lineCap = 'round'
   ART[board.id](c, board.shape, deck); c.restore()
 }
+// The blanket every grandmother keeps in her wardrobe: a peacock among peonies on red plush. One unit wide, the edge at the neck on top.
+export function blanket(canvas = document.createElement('canvas')) {
+  const W = 768, H = 7 / 6; canvas.width = W; canvas.height = W * H; const c = canvas.getContext('2d'); c.setTransform(W, 0, 0, W, 0, 0); c.lineJoin = c.lineCap = 'round'
+  band(c, 0, H, ['#7a0819', '#a50f26', '#8c0b20'])
+  const leaf = (x, y, a, l, colour) => { const tip = [x + l * Math.cos(a), y + l * Math.sin(a)], side = k => bend([x, y], tip, [x + l * 0.5 * Math.cos(a) - k * l * 0.42 * Math.sin(a), y + l * 0.5 * Math.sin(a) + k * l * 0.42 * Math.cos(a)]); fill(c, colour, [...side(1), ...side(-1).reverse()]); stroke(c, 'rgb(220 226 140 / .55)', l * 0.035, [[x, y], tip]) }
+  const peony = (x, y, r, [dark, mid, pale]) => {
+    for (let i = 0; i < 5; i++) leaf(x, y, i * TAU / 5 + x * 9, r * 1.55, i % 2 ? '#1f5a34' : '#2f7a3f')
+    for (const [ring, n, size, colour] of [[0.66, 9, 0.40, dark], [0.50, 8, 0.36, mid], [0.32, 6, 0.32, pale], [0.13, 4, 0.22, mid]]) for (let i = 0; i < n; i++) { const a = i / n * TAU + ring * 7, u = x + r * ring * Math.cos(a), v = y + r * ring * Math.sin(a); disc(c, colour, u, v, r * size); c.beginPath(); c.arc(u, v, r * size * 0.92, a - 1, a + 1); c.strokeStyle = 'rgb(255 236 232 / .55)'; c.lineWidth = r * 0.03; c.stroke() }
+    disc(c, '#e9b640', x, y, r * 0.12)
+  }
+  const pink = ['#c9305a', '#e8648a', '#f7b3c4'], cream = ['#e39a86', '#f4c9b4', '#fdeee0']
+  peony(0.19, 0.24, 0.085, pink); peony(0.81, 0.24, 0.085, cream)
+  // The fan: three rows of feathers, each with an eye.
+  const root = [0.5, 0.80]
+  for (const [far, n, size] of [[0.50, 21, 1], [0.385, 17, 0.92], [0.27, 13, 0.82]]) for (let i = 0; i < n; i++) {
+    const a = mix(-1.06, 0.06, i / (n - 1)) * Math.PI, tip = [root[0] + far * 0.86 * Math.cos(a), root[1] + far * Math.sin(a)]; stroke(c, '#7c9a34', 0.005, [root, tip])
+    c.save(); c.translate(...tip); c.rotate(Math.atan2(tip[1] - root[1], tip[0] - root[0])); c.scale(size, size); for (let k = -5; k <= 5; k++) stroke(c, k % 2 ? '#3d8f45' : '#8fae3c', 0.0035, [[-0.10 + 0.012 * Math.abs(k), 0], [0.040 - 0.006 * Math.abs(k), k * 0.0085]])
+    c.scale(1.3, 1); for (const [colour, x, r] of [['#d9b23c', 0, 0.034], ['#2c9a5e', 0, 0.028], ['#27b7cf', -0.003, 0.021], ['#182a78', -0.006, 0.012]]) disc(c, colour, x, 0, r); c.restore()
+  }
+  // The bird in front of it
+  const shape = (colour, points) => { fill(c, colour, points); stroke(c, 'rgb(230 214 120 / .7)', 0.003, points, true) }
+  shape(down(c, 0.52, 0.94, ['#1f8fc4', '#1b57b0', '#123a86']), flow([[0.5, 0.945], [0.425, 0.88], [0.432, 0.79], [0.476, 0.70], [0.482, 0.62], [0.470, 0.575], [0.488, 0.535], [0.522, 0.535], [0.535, 0.565], [0.530, 0.62], [0.530, 0.70], [0.572, 0.79], [0.576, 0.88], [0.5, 0.945]]))
+  for (let row = 0; row < 7; row++) for (let i = -3; i <= 3; i++) { const y = 0.735 + row * 0.027, x = 0.502 + (i + (row % 2) / 2) * 0.021; if (Math.abs(x - 0.502) < 0.028 + row * 0.0065) { c.beginPath(); c.arc(x, y, 0.011, 0.15, Math.PI - 0.15); c.strokeStyle = 'rgb(120 214 226 / .85)'; c.lineWidth = 0.0026; c.stroke() } }
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.28, tip = [0.504 + 0.062 * Math.cos(a), 0.538 + 0.062 * Math.sin(a)]; stroke(c, '#c9d8e0', 0.003, [[0.504, 0.538], tip]); disc(c, '#2aa9c4', ...tip, 0.0085) }
+  fill(c, '#e8c25a', [[0.532, 0.552], [0.574, 0.566], [0.532, 0.574]]); disc(c, '#f6f2e4', 0.513, 0.556, 0.0095); disc(c, '#0d1020', 0.515, 0.556, 0.005)
+  peony(0.23, 0.955, 0.118, cream); peony(0.77, 0.955, 0.118, pink); peony(0.5, 1.02, 0.078, pink); peony(0.09, 0.60, 0.05, pink); peony(0.91, 0.60, 0.05, cream)
+  // A dark border with blossoms between gold lines
+  c.strokeStyle = '#4a0414'; c.lineWidth = 0.13; c.strokeRect(0, 0, 1, H); for (const [by, w] of [[0.066, 0.005], [0.077, 0.002], [0.008, 0.004]]) { c.strokeStyle = '#d2a13c'; c.lineWidth = w; c.strokeRect(by, by, 1 - 2 * by, H - 2 * by) }
+  const bloom = (x, y, i) => { for (let k = 0; k < 5; k++) disc(c, i % 2 ? '#e8648a' : '#f4c9b4', x + 0.011 * Math.cos(k * TAU / 5), y + 0.011 * Math.sin(k * TAU / 5), 0.0085); disc(c, '#e9b640', x, y, 0.005) }
+  for (let i = 0; i < 12; i++) for (const y of [0.037, H - 0.037]) bloom(0.037 + i * 0.926 / 11, y, i); for (let i = 1; i < 14; i++) for (const x of [0.037, 0.963]) bloom(x, 0.037 + i * (H - 0.074) / 14, i)
+  return canvas
+}
+
 // Both sides on one canvas for the graphics card: the deck in the upper half, the underside in the lower one.
 export const SHEET = { w: 2048, h: 1024 }
 export function deckSheet(board, canvas = document.createElement('canvas')) {

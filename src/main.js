@@ -10,6 +10,7 @@ import { createDirector } from './shots.js'
 import { createDrops } from './spray.js'
 import { createEncore } from './encore.js'
 import { createGame } from './game.js'
+import { soleOf } from './gear.js'
 import { createGhost, createGhosts } from './ghost.js'
 import { createGovernor } from './governor.js'
 import { createHud } from './hud.js'
@@ -146,8 +147,8 @@ function run(R, locker, place) {
     const live = game.ride, camera = game.mode === 'title' ? director : chase, again = game.mode === 'over' && !lab.open && encore.film
     if (again ? again !== film : film?.clip) cut = true
     if (again) { again.update(dt); for (const e of again.events) audio.hit(e) }
-    else if (shopping) room.update(dt, { ...shop.on, aisle: shop.aisle, w: innerWidth, h: innerHeight })
-    else { if (film?.clip) R.wake.clear(); if (game.mode === 'ride') events.push(...pod.update(live, dt, chase.front)); pose.update(live, dt); drops.update(live, pose, events, dt); camera.aspect = innerWidth / innerHeight; camera.update(live, dt, chest(pose)) }
+    else if (shopping) room.update(dt, { ...shop.on, aisle: shop.aisle, card: shop.card, w: innerWidth, h: innerHeight })
+    else { if (film?.clip) R.wake.clear(); if (game.mode === 'ride') events.push(...pod.update(live, dt, chase.front)); pose.update(live, dt, soleOf(shop.on.extras)); drops.update(live, pose, events, dt); camera.aspect = innerWidth / innerHeight; camera.update(live, dt, chest(pose)) }
     film = again || { r: live, pose: shopping ? room.pose : pose, drops, dolphins: school(pod.leaps, live.t), view: shopping ? room.view : camera.view, dt }
     if (game.mode === 'ride') {
       const other = ghost?.update(game.rival.film, live.w, live.waveX, live.t, dt); if (other) shade.update(other, dt); else ghost = null

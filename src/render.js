@@ -61,13 +61,14 @@ export function createRenderer(canvas, wearing) {
       mark('fft'); ocean.update(view.time); mark('shadow+wake')
       if (view.pose) { surfer.wear(view.gear); surfer.prepare(view.pose, [origin, 0, 0], sun.dir, view.gear, view.dt) }
       if (view.rest) wake.update(view.mark, [view.rest[0] - origin, view.rest[1]], view.dt)
+      const lamps = props.lamps(view.eye[0], origin); if (surfer.light && view.pose) lamps.splice(-3, 3, ...surfer.light)      // one that is carried shines instead of the farthest one
       froth = place.look.uFroth.map((c, i) => c + ((froth?.[i] ?? c) - c) * (1 - ease(view.dt ?? 1, 0.12)))          // the foam on the lens may come from the place before
       const frame = last = {
         uViewProj: proj, uInvViewProj: invert(proj), uCam: eye, uTime: view.time, uWaveX: view.waveX - origin, uCenter: view.center,
         uSunDir: sun.dir, uSunColor: sun.color, uNoise: noise, uClip: [NEAR, FAR], uTexel: [1 / size.w, 1 / size.h], uExposure: view.exposure ?? 0.36, uPixel: 2 * Math.tan(view.fov / 2) / size.h,
         uScene: solid.colors[0], uSceneDepth: solid.depth, uWet: view.wet ?? 0, uWhite: view.white ?? 0, uRider: view.rest ? [view.rest[0] - origin, view.rest[1]] : [1e4, 1e4],
         uBoard: view.pose ? local(view.pose.board.pos) : [0, 1e4, 0], uAlong: view.pose ? view.pose.board.fwd : [1, 0, 0],
-        uLamps: props.lamps(view.eye[0], origin), ...place.look, uFroth: froth, uMist: [...place.look.uMist, Math.max(0, eye[1])], ...sky.uniforms, ...ocean.uniforms, ...water.uniforms, ...surfer.uniforms, ...wake.uniforms, ...props.uniforms,
+        uLamps: lamps, ...place.look, uFroth: froth, uMist: [...place.look.uMist, Math.max(0, eye[1])], ...sky.uniforms, ...ocean.uniforms, ...water.uniforms, ...surfer.uniforms, ...wake.uniforms, ...props.uniforms,
       }
       mark('land'); solid.bind()
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE)
