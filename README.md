@@ -88,7 +88,7 @@ After a fall, the best trick of the ride plays again behind your score, in slow 
 - **Race yourself.** A pale double repeats your best ride in this place, right beside you. The number next to your score tells how far ahead of it you are.
 - **Challenge a friend.** *Thách bạn bè* on the last screen gives you a link. Whoever opens it surfs the same wave against your double, and nothing is stored on a server: the wave, your score and the first 45 seconds of your ride travel inside the link.
 - **Surf with dolphins.** Keep the multiplier at ×5 and five of them leap along with you.
-- **Listen to the wave.** A *đàn tranh*, the Vietnamese zither, makes up its tune while you ride. The notes climb and drop with your board, echo inside the tube and hold one long note while you fly. Every place has its own traditional mode.
+- **Listen to the wave.** A *đàn tranh*, the Vietnamese zither, makes up its tune while you ride. The notes climb and drop with your board, echo inside the tube and hold one long note while you fly. Each place is tuned to one of four traditional modes.
 
 <table>
   <tr>
@@ -105,13 +105,43 @@ After a fall, the best trick of the ride plays again behind your score, in slow 
 
 <img src="https://one61-surf.vercel.app/docs/ha-long.jpg" width="100%" alt="A surfer turns on top of a jade green wave in Hạ Long Bay. Limestone islands, a junk with brown sails and the two rocks called Trống Mái stand in the morning mist.">
 
-You start on a beach with coconut palms. The shop sells three more places, and each comes with waves of its own:
+You start on a beach with coconut palms. The shop sells nine more places, and each comes with waves of its own:
 
-- **Hạ Long Bay** (*Vịnh Hạ Long*, 1,200 shells). Limestone islands in the morning mist, the two rocks called *Trống Mái*, junks with brown sails and a floating village. The waves are small and gentle.
+- **The dunes of Mũi Né** (*Đồi cát Mũi Né*, 500 shells). Red sand in the light of a low sun, fishing boats in the bay and kites in the wind.
 - **The island of black sand** (*Đảo cát đen*, 600 shells). A volcano smokes over the bay. The waves are the biggest of all, with wide, steep tubes.
+- **The cliffs of stone columns** (*Gành Đá Đĩa*, 700 shells). Lava cooled into thousands of six-sided columns that step down into the sea.
+- **The golden harvest** (*Mùa vàng*, 800 shells). Rice ripens on terraces up the hills, and a buffalo waits on the sand.
 - **The glowing night** (*Đêm dạ quang*, 900 shells). Plankton lights up blue wherever the water breaks and wherever your board has passed, under the moon and the Milky Way.
+- **The night of lanterns** (*Đêm hoa đăng*, 1,000 shells). Old yellow houses light up at dusk. Lanterns shine along the street and float on the water.
+- **The ice bay** (*Vịnh băng*, 1,100 shells). Icebergs, snow on the beach and a colony of penguins. Some of them drift past on ice floes.
+- **Hạ Long Bay** (*Vịnh Hạ Long*, 1,200 shells). Limestone islands in the morning mist, the two rocks called *Trống Mái*, junks with brown sails and a floating village. The waves are small and gentle.
+- **The wave of numbers** (*Sóng số*, 1,350 shells). The sea turns into a glowing net, and the formulas behind it hang in the sky. They are the real ones: a test checks them against the code.
 
 <table>
+  <tr>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/dunes.jpg" alt="A surfer in a flowered set comes out of a green tube towards the camera. Behind the palms on the beach rise red dunes."></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/columns.jpg" alt="A surfer throws up spray on a turquoise wave. Behind stand dark cliffs made of six-sided columns, with fishing boats at their feet."></td>
+  </tr>
+  <tr>
+    <td align="center">Surf below red dunes</td>
+    <td align="center">Carve past columns of lava</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/harvest.jpg" alt="A surfer in a conical hat and a purple shirt on top of a green wave, in front of hills covered in golden rice terraces"></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/lanterns.jpg" alt="Dusk on the beach. A surfer in a conical hat stands with a board and looks at a row of old yellow houses with lit windows, hung with coloured lanterns."></td>
+  </tr>
+  <tr>
+    <td align="center">Come home for the harvest</td>
+    <td align="center">Watch the lanterns come on</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/penguins.jpg" alt="A surfer stands on a snowy beach beside a group of penguins. Blue icebergs lie behind the breaking wave."></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/numbers.jpg" alt="A surfer inside a tube drawn as a glowing net. Outside, a striped yellow sun sets behind mountains made of lines, and a formula shines in the violet sky."></td>
+  </tr>
+  <tr>
+    <td align="center">Share the beach with penguins</td>
+    <td align="center">Or surf through the formulas</td>
+  </tr>
   <tr>
     <td width="50%"><img src="https://one61-surf.vercel.app/docs/volcano.jpg" alt="A surfer under the curling lip of a deep blue wave, with a smoking volcano behind"></td>
     <td width="50%"><img src="https://one61-surf.vercel.app/docs/night.jpg" alt="A surfer at night on a wave whose foam glows blue, under the moon and stars"></td>
@@ -195,7 +225,7 @@ The site is static, and every push to `main` goes live on Vercel.
 npm test
 ```
 
-The tests run in Node, without a browser. They cover the wave, riding, scoring, shells and jobs, the shop and what it saves, the four places, the cameras, the replay, the double and the links, the rider's body and what hangs on it, the dolphins, keys and touch, sound and music.
+The tests run in Node, without a browser. They cover the wave, riding, scoring, shells and jobs, the shop and what it saves, the places and their postcards, the cameras, the replay, the double and the links, the rider's body and what hangs on it, the dolphins, keys and touch, sound and music.
 
 Two more pages need a browser while `npm start` is running:
 
@@ -220,8 +250,8 @@ Two more pages need a browser while `npm start` is running:
 | `ghost.js`, `dare.js` | the double that repeats your best ride, and the links that carry it to a friend |
 | `dolphins.js` | when the dolphins come and how they leap |
 | `spray.js`, `wake.js` | spray and the trail behind the board |
-| `scenes.js`, `rocks.js`, `crossing.js` | what makes each place different, the islands and the volcano, and the wall of foam that hides the move to another place |
-| `props.js`, `models.js` | palms, boats, houses, umbrellas and people |
+| `scenes.js`, `rocks.js`, `crossing.js` | what makes each place different, everything made of rock or ice, and the wall of foam that hides the move to another place |
+| `props.js`, `models.js` | palms, boats, houses, lanterns, animals and people |
 | `camera.js`, `shots.js`, `pilot.js` | the cameras behind and in front of the player; the cameras and the autopilot of the title screen |
 | `governor.js` | keeps the frame rate steady by changing the resolution |
 | `lab.js`, `hud.js`, `input.js` | the seabed panel, the text on the screen, keys and touch |

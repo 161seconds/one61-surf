@@ -43,7 +43,11 @@ test('a place can be looked at for nothing, together with new clothes, and the w
 })
 
 test('the card of a place says what its waves are like', () => {
-  assert.deepEqual(SCENES.map(waves), ['Sóng 4,3 m, cuộn thành ống.', 'Sóng 5 m, ống rộng và gắt.', 'Sóng 4 m, cuộn thành ống.', 'Sóng 3,6 m, ống còn hẹp.'])
+  const calm = 'ống còn hẹp', round = 'cuộn thành ống', steep = 'ống rộng và gắt'
+  assert.deepEqual(Object.fromEntries(SCENES.map(s => [s.id, waves(s)])), Object.fromEntries(Object.entries({
+    'bai-dua': ['4,3', round], 'mui-ne': ['4,6', steep], 'cat-den': ['5', steep], 'da-dia': ['4,7', steep], 'mua-vang': ['4,1', round],
+    'dem-da-quang': ['4', round], 'hoa-dang': ['3,8', round], 'vinh-bang': ['4,8', steep], 'ha-long': ['3,6', calm], 'song-so': ['4,5', round],
+  }).map(([id, [high, kind]]) => [id, `Sóng ${high} m, ${kind}.`])))
 })
 
 // Extras go on and come off one by one, and as many as wanted at a time.

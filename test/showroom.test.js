@@ -80,7 +80,7 @@ test('with the rubber duck on, no arm goes through the ring, whatever board is h
   }
 })
 // The aisle with the places: the customer looks past the surfer's back at what is for sale.
-const ROOMY = { hut: 4.6, parasol: 2.3, palm: 0.9, boards: 1.6, lamp: 0.7, basket: 1.4, lava: 1.8, local: 0.6, bush: 1 }, far = ({ view }, degrees, up = 0) => { const a = degrees * Math.PI / 180; return [view.eye[0] + 5000 * Math.cos(a), view.eye[1] + 5000 * up, view.eye[2] - 5000 * Math.sin(a)] }
+const ROOMY = { hut: 4.6, parasol: 2.3, palm: 0.9, boards: 1.6, lamp: 0.7, basket: 1.4, lava: 1.8, local: 0.6, bush: 1, igloo: 4, penguin: 0.6, rick: 2.2, buffalo: 2.2, shophouse: 4 }, far = ({ view }, degrees, up = 0) => { const a = degrees * Math.PI / 180; return [view.eye[0] + 5000 * Math.cos(a), view.eye[1] + 5000 * up, view.eye[2] - 5000 * Math.sin(a)] }
 for (const scene of SCENES) test(`${scene.name}: the best of the view lies in the free part of the window, beside the surfer`, () => {
   for (const size of WINDOWS) {
     const room = open({ ...size, aisle: 'scene', scene }, 3), view = seen(room, far(room, scene.facing), size), tall = size.h > size.w, body = ['head', 'chest', 'shL', 'shR'].map(n => seen(room, at(room.pose, n), size)), board = seen(room, on(room.pose, 0.4, 0, 0), size)
@@ -95,7 +95,7 @@ test('however far the customer looks round, nothing stands in the way of the cam
   } }
 })
 test('a drag in that aisle turns the view, not the surfer, and only so far; another place starts at its best side again', () => {
-  const [home, island, , bay] = SCENES, way = ({ view }) => Math.atan2(view.eye[2] - view.at[2], view.at[0] - view.eye[0]) * 180 / Math.PI, room = open({ aisle: 'scene', scene: bay }, 3), rail = [...room.pose.board.right]
+  const [home, island, bay] = ['bai-dua', 'cat-den', 'ha-long'].map(id => find('scene', id)), way = ({ view }) => Math.atan2(view.eye[2] - view.at[2], view.at[0] - view.eye[0]) * 180 / Math.PI, room = open({ aisle: 'scene', scene: bay }, 3), rail = [...room.pose.board.right]
   assert.ok(Math.abs(way(room) - bay.facing) < 1.5, `${way(room)}`); room.turn(1); look(room, 2, { aisle: 'scene', scene: bay }); assert.ok(way(room) > bay.facing + 8, 'pulling the picture to the right shows what lies to the left'); assert.ok(room.pose.board.right[0] * rail[0] + room.pose.board.right[2] * rail[2] > 0.95, 'the surfer stands still')
   room.turn(50); look(room, 3, { aisle: 'scene', scene: bay }); assert.ok(way(room) < bay.facing + 80); look(room, 3, { aisle: 'scene', scene: island }); assert.ok(Math.abs(way(room) - island.facing) < 1.5); look(room, 3, { aisle: 'outfit', scene: home }); assert.ok(way(room) < -80 && way(room) > -100, `back in front of the surfer: ${way(room)}`)
 })

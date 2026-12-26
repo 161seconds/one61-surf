@@ -1,7 +1,7 @@
 // The sea: one grid that follows the crest, so the lip gets centimetre detail and the horizon still fits in the same mesh.
 import { BUMPS, LUT_ROWS, LUT_SIZE, WORLD } from './wave.js'
 import { FULLSCREEN, Program, fullscreen, mesh, target, texture } from './gl.js'
-import { BAY_GLSL, NOISE_GLSL, SHADOW_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
+import { BAY_GLSL, LINES_GLSL, NOISE_GLSL, SHADOW_GLSL, SKY_GLSL } from './shaders/common.glsl.js'
 import { WAVE_GLSL } from './shaders/wave.glsl.js'
 import { OCEAN_GLSL } from './ocean.js'
 
@@ -99,10 +99,10 @@ vec3 sunThrough(vec3 p) {
 }
 `
 
-const FRAGMENT = NOISE_GLSL + WAVE_GLSL + OCEAN_GLSL + SKY_GLSL + SHADOW_GLSL + GLOW_GLSL + /* glsl */`
+const FRAGMENT = NOISE_GLSL + WAVE_GLSL + OCEAN_GLSL + SKY_GLSL + SHADOW_GLSL + GLOW_GLSL + LINES_GLSL + /* glsl */`
 centroid in vec3 vPos, vNormal, vTx, vTz, vSun; centroid in vec2 vRest; centroid in vec4 vA, vB, vC;
 out vec4 color;
-uniform sampler2D uScene, uSceneDepth, uFoam, uWake, uNoise; uniform vec3 uCam; uniform vec2 uTexel, uClip; uniform vec4 uWakeBox, uFlow; uniform float uTime, uPixel; uniform vec2 uRider; uniform vec3 uBoard, uAlong, uSkirt, uThick; uniform mat4 uViewProj; uniform float uMirror;
+uniform sampler2D uScene, uSceneDepth, uFoam, uWake, uNoise; uniform vec3 uCam; uniform vec2 uTexel, uClip; uniform vec4 uWakeBox, uFlow; uniform float uTime, uPixel; uniform vec2 uRider; uniform vec3 uBoard, uAlong, uSkirt, uThick, uGrid; uniform mat4 uViewProj; uniform float uMirror;
 float linear(float d) { return 2. * uClip.x * uClip.y / (uClip.y + uClip.x - (d * 2. - 1.) * (uClip.y - uClip.x)); }
 void main() {
   // The solid world was drawn first, into its own picture, so the water can look through it.
@@ -220,6 +220,10 @@ void main() {
     float torn = max(max(churn, splash), max(feather * 1.4, veil)), stir = max(max(torn, trail * trail), max(wake.r * wake.r * 1.3, skirt));
     float rise = face * smoothstep(.35, 1.1, vPos.y / H);                 // the wave stirs it by drawing up its face
     c += uGlow * (clamp(mask, 0., 1.) * (.08 + stir * (.16 + 1.5 * bubbles * bubbles * bubbles)) + .20 * stir * stir + rise * (.05 + .7 * streak) + .10 * inside);
+  }
+  if (uGrid.z > 0.) {   // the net the wave is worked out on: the water carries it along, and it changes colour with the height
+    float net = max(max(lines(vRest / 4.), .32 * lines(vRest)), .5 * lines(vRest / 32.)), up = smoothstep(.12, .92, vPos.y / H);
+    c += mix(uGrid, uGrid.zxy * 1.25, up) * net * (.34 + .8 * up) * (1. - .55 * clamp(mask, 0., 1.)) * mix(1., .55, inside);
   }
 
   // Where the sea thins out to nothing, the sand shows through.

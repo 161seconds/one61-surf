@@ -56,10 +56,12 @@ const NOTHING_YET = { name: 'Đeo mấy món cũng được', say: 'Bấm để 
 export function createShop(locker, { photo, bought }) {
   const $ = id => document.getElementById(id), fitting = createFitting(locker), card = $('card'), buy = $('buy'), ride = $('ride'), items = [], todo = []
   let aisle = 'board'
+  // Slides the shelf to what the customer has on, and says what that is.
+  const worn = () => { const at = items.find(i => i.input.checked && i.kind === aisle); at?.label.scrollIntoView({ block: 'nearest', inline: 'center' }); return at }
 
   for (const [kind, name] of Object.entries(AISLES)) {
     const door = make('input', { type: 'radio', name: 'aisle', value: kind, className: 'sr' })
-    door.addEventListener('change', () => { aisle = kind; refresh() })
+    door.addEventListener('change', () => { aisle = kind; refresh(); worn() })
     $('aisles').append(make('label', {}, door, make('span', { textContent: name })))
     const many = kind === 'extra', rack = make('div', { className: 'rack' }); rack.dataset.kind = kind; rack.setAttribute('role', many ? 'group' : 'radiogroup'); rack.setAttribute('aria-label', name)
     rack.addEventListener('wheel', e => { if (!e.deltaX) rack.scrollLeft += e.deltaY }, { passive: true })      // where a rack slides sideways, a mouse can slide it too
@@ -95,8 +97,7 @@ export function createShop(locker, { photo, bought }) {
   return {
     get on() { return fitting.on }, get aisle() { return aisle }, get card() { return fitting.card(aisle) },
     open() {
-      refresh(); const at = items.find(i => i.input.checked && i.kind === aisle)          // somebody without extras starts at the name of the aisle
-      ;(at?.input ?? $('aisles').querySelector(':checked')).focus({ preventScroll: true }); at?.label.scrollIntoView({ block: 'nearest', inline: 'center' })
+      refresh(); (worn()?.input ?? $('aisles').querySelector(':checked')).focus({ preventScroll: true })          // somebody without extras starts at the name of the aisle
     },
     close() { fitting.leave() },
     // Draws one picture for the shelves at a time, so that opening the shop never stalls; the shelves in sight come first.

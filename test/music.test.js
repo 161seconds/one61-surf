@@ -43,8 +43,8 @@ test('inside the tube there are few notes, above the rumble however low the boar
 test('during a jump all strings are silent, and the phrase goes on after it', () => {
   const all = play(4, i => ({ air: i > 20 && i < 26 })); assert.ok(all.filter(b => b.i > 20 && b.i < 26).every(b => !b.notes.length && !b.clap)); const plain = play(4); assert.equal(tune(all).at(-1).beat, tune(plain).at(-1).beat)
 })
-test('every place has a mode of its own: five notes within an octave, all of them close to the strings as they are strung', () => {
-  assert.equal(new Set(SCENES.map(s => s.tune)).size, SCENES.length)
+test('the places share the four modes, never two neighbours the same: five notes within an octave, all of them close to the strings as they are strung', () => {
+  assert.deepEqual([...new Set(SCENES.map(s => s.tune))].sort(), Object.keys(MODES).sort()); SCENES.forEach((s, i) => assert.ok(!i || s.tune !== SCENES[i - 1].tune, `${s.id} sounds like the place before it`))
   for (const { id, tune: mode } of SCENES) {
     assert.ok(MODES[mode], id); assert.equal(MODES[mode].length, 5); assert.equal(MODES[mode][0], 1); MODES[mode].forEach((f, i, all) => assert.ok(i === 0 || f > all[i - 1] * 1.05 && f < 2))
     for (let i = 0; i < STRINGS; i++) { assert.ok(Math.abs(tuned(mode, i)) < 250); assert.ok(Math.abs(MODES.bac[i % 5] * 2 ** (tuned(mode, i) / 1200) - MODES[mode][i % 5]) < 1e-9) }

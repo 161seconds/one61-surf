@@ -43,6 +43,10 @@ float riderShadow(vec3 p) {
   return (texture(uShadow, vec3(s.xy + e.xy, s.z)) + texture(uShadow, vec3(s.xy - e.xy, s.z)) + texture(uShadow, vec3(s.xy + e.yx * vec2(-1., 1.) * vec2(1., 2.6), s.z)) + texture(uShadow, vec3(s.xy - e.yx * vec2(-1., 1.) * vec2(1., 2.6), s.z))) * .25;
 }
 `
+// Lines through the whole numbers of g, as thin as a pixel; where they would run together they fade away. For fragment shaders only.
+export const LINES_GLSL = /* glsl */`
+float lines(vec2 g) { vec2 w = max(fwidth(g), 1e-5), l = smoothstep(1.7, .5, abs(fract(g - .5) - .5) / w) * smoothstep(.5, .16, w); return max(l.x, l.y); }
+`
 // Warm light of the lanterns nearest to the camera, on a surface at p that faces N.
 export const LAMPS = 8
 export const LAMP_GLSL = /* glsl */`

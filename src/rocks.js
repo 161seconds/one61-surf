@@ -1,4 +1,5 @@
-// What stands taller than the palms: limestone towers in the sea and behind the beach, the pair called Trống Mái, black stacks, a smoking volcano.
+// What stands taller than the palms: limestone towers in the sea and behind the beach, the pair called Trống Mái, black stacks, a smoking
+// volcano, heaps of six-sided columns, icebergs.
 // The shapes are grown from noise, one metre across and one metre high; every rock is one of them, stretched and turned.
 import { WORLD } from './wave.js'
 import { Program, mesh } from './gl.js'
@@ -56,7 +57,43 @@ const volcano = (detail = 1) => solid(Math.round(110 * detail), Math.round(44 * 
   return [wide * Math.cos(a * TAU), y - 0.1 * (1 - smooth(0, 0.12, f)), wide * Math.sin(a * TAU)]
 })
 
-export const STONES = { 'tower 1': tower(1, 0.4, 0.8, 1.5), 'tower 2': tower(2, 0.25, 0.7, 1.25, 0.14), 'tower 3': tower(3, 0.45, 0.8, 1.8), 'tower 4': tower(4, 0.2, 0.6, 1.1, -0.12), stack: tower(7, 0.55, 0.85, 1.3, 0.1), cock: outlined(COCK, 3), hen: outlined(HEN, 8), volcano }
+// Lava that shrank into six-sided columns as it cooled. rise(x, z) tells how high the heap is there; each column broke off at a height of its own.
+const columns = (seed, rise, fine = 0.056) => (detail = 1) => {
+  const pos = [], nrm = [], index = [], rnd = random(seed), size = detail < 1 ? fine * 2.2 : fine, N = Math.ceil(1.15 / size / 1.5), tops = new Map(), at = (i, j) => [i * size * 1.5, (j + (i & 1) / 2) * size * Math.sqrt(3)]
+  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) { const [x, z] = at(i, j), top = Math.min(1.08, rise(x, z) + 0.09 * (rnd() - 0.5)); if (Math.hypot(x, z) < 1.02 + 0.12 * rnd() && top > 0.03) tops.set(i * 1e3 + j, top) }
+  // Both triangles of a face end at its first corner: that is where the card takes the tone of the face from.
+  const put = (points, n) => { const first = pos.length / 3; for (const p of points) { pos.push(...p); nrm.push(...n) } for (let k = 2; k < points.length; k++) index.push(first + k - 1, first + k, first) }
+  for (const [key, top] of tops) {
+    const i = Math.round(key / 1e3), j = key - i * 1e3, [x, z] = at(i, j), corner = (k, y) => [x + Math.cos(k * TAU / 6) * size, y, z + Math.sin(k * TAU / 6) * size], odd = i & 1
+    put([5, 4, 3, 2, 1, 0].map(k => corner(k, top)), [0, 1, 0])
+    // Only as much of a side as sticks out above the column next to it.
+    ;[[1, odd], [0, 1], [-1, odd], [-1, odd - 1], [0, -1], [1, odd - 1]].forEach(([di, dj], k) => { const low = tops.get((i + di) * 1e3 + j + dj) ?? -0.9, m = (k + 0.5) * TAU / 6; if (low < top) put([corner(k, low), corner(k, top), corner(k + 1, top), corner(k + 1, low)], [Math.cos(m), 0, Math.sin(m)]) })
+  }
+  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), index: new Uint32Array(index) }
+}
+const step = (v, n) => Math.floor(v * n + 0.5) / n                   // the columns of one flow broke at the same few heights
+
+// Ice breaks: every triangle keeps corners of its own, so the light does not run round the edges.
+const facets = ({ pos, index }) => {
+  const out = new Float32Array(index.length * 3), nrm = new Float32Array(index.length * 3)
+  for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [...pos.subarray(index[i + k] * 3, index[i + k] * 3 + 3)]), n = norm(cross(sub(b, a), sub(c, a))); [a, b, c].forEach((p, k) => { out.set(p, (i + k) * 3); nrm.set(n, (i + k) * 3) }) }
+  return { pos: out, nrm, index: Uint32Array.from(index, (_, i) => i) }
+}
+// A berg from its height over the water at (x, z) in the middle of it: sheer sides, a foot the waves have undercut, and whatever stands on top.
+const berg = (seed, crest, long = 0) => (detail = 1) => facets(solid(Math.round(26 * Math.sqrt(detail)), Math.round(15 * Math.sqrt(detail)), (a, t) => {
+  if (t === 0) return [0, -0.6, 0]
+  const up = Math.min(1, t / 0.5), out = 1 - Math.max(0, (t - 0.5) / 0.5), side = a * TAU, r = (0.84 + long * Math.cos(2 * side) + 0.2 * lump(a, seed * 3.7, 5) + 0.09 * lump(a, seed + up * 3, 11)) * out ** 0.8
+  const x = Math.cos(side) * r, z = Math.sin(side) * r, brow = crest(x, z) * (0.9 + 0.1 * noise(x * 7 + 20, z * 7 + seed * 5, 64)), lean = 1 - 0.1 * up + 0.05 * smooth(0.1, 0, Math.abs(up - 0.25))
+  return [x * lean, up < 1 ? mix(-0.5, brow, up ** 0.8) : brow, z * lean]
+}))
+
+export const STONES = { 'tower 1': tower(1, 0.4, 0.8, 1.5), 'tower 2': tower(2, 0.25, 0.7, 1.25, 0.14), 'tower 3': tower(3, 0.45, 0.8, 1.8), 'tower 4': tower(4, 0.2, 0.6, 1.1, -0.12), stack: tower(7, 0.55, 0.85, 1.3, 0.1), cock: outlined(COCK, 3), hen: outlined(HEN, 8), volcano,
+  // Giant's steps down to one side, a hill of them, an organ, and what the sea has left of an old heap
+  'columns 1': columns(11, (x, z) => step(clamp(0.50 - 0.60 * x + 0.10 * Math.sin(z * 5), 0.05, 1), 13)), 'columns 2': columns(23, (x, z) => step(clamp(1.04 - 1.05 * Math.hypot(x, z * 1.15) ** 1.25 + 0.05 * Math.sin(x * 9 + z * 5), 0, 1), 11)),
+  'columns 3': columns(37, (x, z) => 0.98 * smooth(1.05, 0.5, Math.abs(z * 1.5 + 0.12 * Math.sin(x * 4))) * (0.8 + 0.2 * Math.sin(x * 3 + 1))), 'columns 4': columns(41, (x, z) => step(clamp(0.5 + 0.45 * Math.sin(x * 4.2 + 1) * Math.cos(z * 3.1) - 0.5 * (x * x + z * z), 0.04, 1), 9), 0.075),
+  // A table broken off a shelf, a castle, a sail, a wedge that has turned over
+  'berg 1': berg(3, (x, z) => 0.84 + 0.1 * x + 0.04 * z, 0.12), 'berg 2': berg(8, (x, z) => Math.max(0.2, 1 - 2.1 * Math.hypot(x + 0.3, z), 0.72 - 1.9 * Math.hypot(x - 0.42, z - 0.1))), 'berg 3': berg(14, (x, z) => Math.max(0.12, 1 - 1.5 * Math.abs(x + 0.12) - 0.9 * Math.abs(z)), -0.08), 'berg 4': berg(21, (x, z) => clamp(0.5 - 0.62 * x + 0.1 * z, 0.08, 1), 0.05),
+}
 
 const LAYOUTS = {
   // Islands in three rows, each a tower or two with smaller ones leaning on them, and the same hills on land behind the palms.
@@ -75,6 +112,21 @@ const LAYOUTS = {
   basalt(put) {
     for (const [x, z, w, h] of [[300, -196, 9.5, 41], [318, -187, 5.5, 25], [287, -181, 4, 14], [333, -204, 6.5, 30], [742, -262, 13, 48], [764, -250, 7, 24], [724, -246, 5, 16], [990, -220, 7, 21]]) put('stack', x, z, w, h)
   },
+  // Heaps of columns one could step ashore on, walls like organ pipes further out, and the cliff they all broke from behind the beach.
+  columns(put, rnd) {
+    const any = (a, b) => a + (b - a) * rnd(), name = () => `columns ${1 + Math.floor(rnd() * 4)}`
+    for (const [n, x, z, w, h, turn] of [[1, 962, -138, 34, 21, 1.9], [2, 1004, -118, 19, 14, 0.4], [4, 930, -109, 14, 7.5, 1], [4, 985, -106, 11, 6.5, 2.6], [3, 1050, -152, 40, 33, 0.5]]) put(`columns ${n}`, x, z, w, h, turn)
+    for (let i = 0; i < 7; i++) { const x = 60 + (i + any(0.15, 0.85)) / 7 * 830, w = any(13, 27), z = -92 - w * 1.3 - any(0, 26); put(name(), x, z, w, w * any(0.55, 0.95)); if (rnd() < 0.7) { const s = any(8, 12); put('columns 4', x + (w + s) * 1.05, Math.min(-90 - s * 1.3, z + any(-6, 12)), s, any(6, 8.5)) } }
+    for (let i = 0; i < 7; i++) put(i % 3 ? 'columns 3' : 'columns 2', (i + any(0.1, 0.9)) / 7 * WORLD, any(-420, -240), any(36, 62), any(34, 66), any(-0.5, 0.5))
+    for (let i = 0; i < 12; i++) { const w = any(24, 44); put(i % 2 ? 'columns 3' : 'columns 2', (i + any(0.1, 0.9)) / 12 * WORLD, 82 + w * 1.3 + any(0, 46), w, any(17, 38), any(-0.35, 0.35)) }
+  },
+  // Ice that has come off the land: castles and wedges near enough to see the cracks, broken shelf as flat as a table at the horizon.
+  ice(put, rnd) {
+    const any = (a, b) => a + (b - a) * rnd(), name = () => `berg ${1 + Math.floor(rnd() * 4)}`
+    for (const [n, x, z, w, h] of [[2, 905, -205, 34, 34], [4, 965, -168, 17, 14], [3, 1010, -300, 44, 46], [1, 850, -330, 62, 24]]) put(`berg ${n}`, x, z, w, h)
+    for (const [n, near, far, low, high] of [[6, -130, -250, 9, 24], [5, -300, -520, 24, 52]]) for (let i = 0; i < n; i++) { const h = any(low, high), w = h * any(0.8, 1.5); put(name(), (i + any(0.1, 0.9)) / n * 780 + 20, Math.min(-92 - w * 1.3, any(near, far)), w, h) }
+    for (let i = 0; i < 6; i++) put('berg 1', (i + any(0.1, 0.9)) / 6 * WORLD, any(-1250, -640), any(95, 180), any(38, 62))
+  },
 }
 // Every rock of a place, along the kilometre of coast that repeats: which shape, where, half its width and its height in metres.
 export function stones(place) {
@@ -85,20 +137,23 @@ export function stones(place) {
 
 const VERTEX = BAY_GLSL + /* glsl */`
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec4 aPlace; layout(location=3) in vec4 aSize;    // x, y, z, turn; half the width, height, seed, how coarse the pattern on it is: 24 for a mountain, 1 for an island, less for a small rock
-uniform mat4 uViewProj; out vec3 vPos, vNormal, vRock; flat out float vScale;
+uniform mat4 uViewProj; out vec3 vPos, vNormal, vRock; flat out float vScale, vAshore, vTone;
 void main() {
-  mat2 turn = mat2(cos(aPlace.w), sin(aPlace.w), -sin(aPlace.w), cos(aPlace.w));
+  vAshore = step(0., aPlace.z); vTone = fract(sin(dot(aPos.xz, vec2(127.1, 311.7))) * 43758.5); mat2 turn = mat2(cos(aPlace.w), sin(aPlace.w), -sin(aPlace.w), cos(aPlace.w));
   vec3 p = aPos * aSize.xyx, n = normalize(aNormal / aSize.xyx); vRock = p + aSize.z * 397.; vScale = aSize.w;
   p.xz = turn * p.xz; n.xz = turn * n.xz; vNormal = n;
   vPos = (vScale > 9. ? aPlace.xyz : bay(aPlace.xyz)) + p; gl_Position = uViewProj * vec4(vPos, 1.);
 }`
-const FRAGMENT = SKY_GLSL + /* glsl */`
-in vec3 vPos, vNormal, vRock; flat in float vScale; out vec4 color; uniform sampler2D uNoise; uniform vec3 uCam, uBounce, uGround[9], uStone[2]; uniform float uPixel;
+const HEAD = SKY_GLSL + /* glsl */`
+in vec3 vPos, vNormal, vRock; flat in float vScale, vAshore, vTone; out vec4 color; uniform sampler2D uNoise; uniform vec3 uCam, uBounce, uThick, uGround[9], uStone[2]; uniform float uPixel;
 float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 rg = textureLod(uNoise, (i.xy + vec2(37., 239.) * i.z + f.xy + .5) / 256., 0.).rg; return mix(rg.x, rg.y, f.z); }
+// A lump of so many metres fades away before it gets smaller than a pixel.
+#define ROUGH(at, size) mix(noise((at) / size), .5, smoothstep(.3, 1., px / size))
 void main() {
-  bool mountain = vScale > 9.; vec3 to = vPos - uCam, N = normalize(vNormal), p = vRock / vScale; float dist = length(to), px = dist * uPixel / vScale, y = vPos.y / vScale;
-  // Lumps of 14, 5 and 1.8 metres; each fades away before it gets smaller than a pixel.
-  #define ROUGH(at, size) mix(noise((at) / size), .5, smoothstep(.3, 1., px / size))
+  vec3 to = vPos - uCam, N = normalize(vNormal), p = vRock / vScale; float dist = length(to), px = dist * uPixel / vScale, y = vPos.y / vScale;
+`
+const STONE = /* glsl */`
+  bool mountain = vScale > 9.;
   float a = noise(p / 14.), b = ROUGH(p + 40., 5.), c = ROUGH(p + 80., 1.8), d = ROUGH(p + 17., .6), n = a * .42 + b * .3 + c * .18 + d * .1;
   float tears = ROUGH(p * vec3(1., .10, 1.) + 20., 2.1) * .5 + ROUGH(p * vec3(1., .16, 1.) + 60., .8) * .3 + d * .2, crack = smoothstep(.055, .0, abs(ROUGH(p * vec3(1., .35, 1.) + 9., 4.) - .5)) * smoothstep(1.6, .5, px);
   // Stone with dark tears where the rain runs down, cracks, and rust in places.
@@ -117,6 +172,28 @@ void main() {
   float deep = mix(.55, 1., smoothstep(.25, .55, n)) * mix(1., smoothstep(.0, .3, crown), .55 * green);
   color = vec4(haze(base * (sky * deep + low + uSunColor * sun * deep / PI), to, dist), 1.);
 }`
+// Columns: smooth sides, cut across where they cooled in steps, black where the sea washes them and gold with lichen where it does not reach.
+const COLUMN = /* glsl */`
+  p = vRock; px = dist * uPixel; float a = noise(p / 11.), b = ROUGH(p + 40., 2.6), c = ROUGH(p + 80., .7), flank = 1. - smoothstep(.3, .7, N.y);
+  float cut = p.y / 1.7 + 1.3 * noise(vec3(p.xz / 2.3, 5.)), joint = flank * smoothstep(.07, .0, abs(fract(cut) - .5)) * smoothstep(.35, .08, px);
+  vec3 stone = mix(uStone[0], uStone[1], smoothstep(.25, .75, a * .45 + b * .35 + c * .2)) * mix(1.35, 1., flank) * (1. - .55 * joint) * mix(.62, 1.38, vTone);
+  float dry = smoothstep(2.4, 5.5, vPos.y + (b - .5) * 3.), lichen = smoothstep(.46, .70, noise(p / 5.) * .6 + c * .4) * dry; stone = mix(stone, vec3(.40, .25, .06), lichen * mix(.72, .34, flank));
+  stone *= mix(.32, 1., smoothstep(1.1, 2.2, vPos.y + (c - .5) * 1.4)); float green = vAshore * (1. - flank) * smoothstep(9., 15., vPos.y + (b - .5) * 8.);
+  vec3 base = mix(stone, mix(uGround[4], uGround[5], c) * mix(.8, 1.2, a), green); N = normalize(N + vec3(b - .5, (c - .5) * .6, a - .5) * .22);
+  float sun = max(dot(N, uSunDir), 0.); vec3 sky = skyAt(normalize(vec3(N.x, max(N.y, .12), N.z)), 6.5), low = uBounce * dot(skyAt(vec3(.1, .9, .1), 6.), vec3(.5)) * (.5 - .5 * N.y) * exp(-max(vPos.y, 0.) / 14.);
+  color = vec4(haze(base * (sky * mix(1., .62, flank) + low + uSunColor * sun / PI), to, dist), 1.);
+}`
+// Ice: snow on whatever is flat, blue in the cracks and where it is old, and the light that went in comes out on the other side.
+const ICE = /* glsl */`
+  p = vRock; px = dist * uPixel; float a = noise(p / 17.), b = ROUGH(p * vec3(1., .22, 1.) + 40., 3.4), c = ROUGH(p + 80., 1.1), snow = smoothstep(.42, .72, N.y + (c - .5) * .3);
+  float crack = smoothstep(.06, .0, abs(ROUGH(p * vec3(1., .3, 1.) + 9., 7.) - .5)) * (1. - snow), foot = smoothstep(3.4, .4, vPos.y + (b - .5) * 2.);
+  vec3 ice = mix(uStone[1], uStone[0], clamp(.75 * smoothstep(.35, .8, a * .5 + b * .5) + .7 * crack + .55 * foot, 0., 1.)), base = mix(ice, vec3(.86, .89, .93), snow);
+  N = normalize(N + vec3(b - .5, (c - .5) * .5, a - .5) * mix(.45, .25, snow)); float sun = dot(N, uSunDir); vec3 V = -to / dist, sky = skyAt(normalize(vec3(N.x, max(N.y, .12), N.z)), 6.5);
+  vec3 low = uBounce * dot(skyAt(vec3(.1, .9, .1), 6.), vec3(.6)) * (.5 - .5 * N.y) * exp(-max(vPos.y, 0.) / 12.), through = uSunColor * uThick * (1. - snow) * (.022 + .05 * max(-sun, 0.) + .05 * pow(max(dot(-V, uSunDir), 0.), 4.)) + uSunColor * vec3(.036, .040, .044) * snow;
+  vec3 c0 = base * (sky + low + uSunColor * max(sun, 0.) / PI) + through; c0 = mix(c0, skyAt(normalize(vec3(reflect(-V, N).x, abs(reflect(-V, N).y) + .02, reflect(-V, N).z)), 3.), (1. - snow) * (.03 + .5 * pow(1. - max(dot(N, V), 0.), 4.)));
+  color = vec4(haze(c0, to, dist), 1.);
+}`
+const PAINT = { columns: COLUMN, ice: ICE }
 
 // Smoke from the mountain, on a sheet that faces the eye: it climbs from the vent, bends over in the land breeze and drifts out to sea.
 const SHEET = /* glsl */`
@@ -142,17 +219,17 @@ void main() {
 
 const FAR = 620, SIGHT = 2900           // metres from which a rock is drawn with fewer triangles, and from which the haze hides it
 export function createRocks(gl) {
-  let draw = null, smoke = null, sheet = null, all = [], mountain = null; const kinds = {}, ROOM = 128
+  let draw = null, smoke = null, sheet = null, all = [], mountain = null; const kinds = {}, drawn = {}, ROOM = 128
   const kind = (name, detail) => kinds[name + detail] ??= (({ pos, nrm, index }) => {
     const place = new Float32Array(ROOM * 4), size = new Float32Array(ROOM * 4)
     return { n: 0, place, size, m: mesh(gl, { pos: [0, 3, pos], nrm: [1, 3, nrm], place: [2, 4, place, { divisor: 1 }], size: [3, 4, size, { divisor: 1 }] }, index, { dynamic: ['place', 'size'] }) }
   })(STONES[name](detail))
   return {
-    get programs() { return [draw, smoke].filter(Boolean) },
+    get programs() { return [...Object.values(drawn), smoke].filter(Boolean) },
     // Those that cannot be used yet without stopping the picture.
     get pending() { return this.programs.filter(p => !p.ready) },
-    // Only places with rocks need the programs that paint them.
-    sew(place) { if (place.rocks || place.mountain) draw ??= new Program(gl, 'rocks', VERTEX, FRAGMENT); if (place.mountain) smoke ??= new Program(gl, 'smoke', SHEET, SMOKE) },
+    // Only places with rocks need the programs that paint them, each kind of rock one of its own.
+    sew(place) { const paint = PAINT[place.rocks] ? place.rocks : 'stone'; if (place.rocks || place.mountain) draw = drawn[paint] ??= new Program(gl, `rocks: ${paint}`, VERTEX, HEAD + (PAINT[paint] ?? STONE)); if (place.mountain) smoke ??= new Program(gl, 'smoke', SHEET, SMOKE) },
     enter(place) { this.sew(place); all = stones(place); mountain = place.mountain },
     // After the sky, which stands behind it.
     drawSmoke(frame, { eye }, origin) {
