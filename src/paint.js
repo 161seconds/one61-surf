@@ -1,6 +1,6 @@
 // The artwork on the boards and what else is painted by hand. Everything is drawn with a 2D canvas, the boards in metres: nose to the right, right rail at the bottom.
 // The same drawing is wrapped round the board in the scene and shown in the shop.
-import { outline } from './board.js'
+import { BARS, isRound, outline, poles, widthAt } from './board.js'
 import { mix, random } from './math.js'
 
 const TAU = 2 * Math.PI, EDGE = 0.3                                // the drawings run on past the rails, to z = ±EDGE
@@ -170,6 +170,168 @@ const ART = {
     stroke(c, gold, 0.006, rim(shape, 0.012), true); stroke(c, 'rgb(241 192 74 / .5)', 0.0025, rim(shape, 0.024), true)
   },
 
+  // A sedge mat, printed as for a wedding: chrysanthemums round the sign for twofold joy. Stems across, warp along.
+  'chieu-hoa'(c, { half }, deck) {
+    const rnd = random(14), red = '#bf1f2c', pink = '#e2657f', green = '#2b8351', plum = '#74357f', gold = '#eeb52f'
+    const band = (x, w, colour) => { c.fillStyle = colour; c.fillRect(x - w / 2, -EDGE, w, 2 * EDGE) }, line = (z, w, colour) => both(c, () => { c.fillStyle = colour; c.fillRect(-half, z - w / 2, 2 * half, w) })
+    const petals = (n, from, to, w, colour, turn = 0) => { for (let i = 0; i < n; i++) { c.save(); c.rotate((i + turn) * TAU / n); fill(c, colour, [...bend([from, 0], [to, 0], [mix(from, to, 0.7), -w]), ...bend([to, 0], [from, 0], [mix(from, to, 0.7), w])]); c.restore() } }
+    const mum = (x, z, s, outer, inner) => { c.save(); c.translate(x, z); c.scale(s, s); disc(c, inner, 0, 0, 0.05); petals(18, 0.03, 0.1, 0.017, outer); petals(18, 0.045, 0.092, 0.004, inner); petals(12, 0.012, 0.062, 0.014, inner, 0.5); petals(9, 0, 0.034, 0.01, gold); disc(c, inner, 0, 0, 0.007); c.restore() }
+    const spray = (x, z, a, s, n = 5) => { c.save(); c.translate(x, z); c.rotate(a); c.scale(s, s); stroke(c, green, 0.006, bend([0, 0], [0.036 * n, 0.012], [0.02 * n, -0.018])); for (let i = 0; i < n; i++) for (const k of [1, -1]) { c.save(); c.translate(0.03 + 0.032 * i, -0.004); c.rotate(k * 0.85); fill(c, green, [...bend([0, 0], [0.058, 0], [0.028, -0.03]), ...bend([0.058, 0], [0, 0], [0.028, 0.03])]); c.restore() } c.restore() }
+    flood(c, half, '#dac587')
+    if (deck) {
+      for (const [z, w, colour] of [[0.274, 0.016, red], [0.254, 0.007, green], [0.243, 0.003, red]]) line(z, w, colour)
+      for (const [k, x] of [[1, 0.77], [-1, -0.8]]) { band(x, 0.05, red); band(x - k * 0.036, 0.007, green); band(x - k * 0.047, 0.003, red); for (let z = -0.27; z < 0.29; z += 0.045) fill(c, gold, [[x - 0.017, z], [x, z - 0.0165], [x + 0.017, z], [x, z + 0.0165]]) }
+      for (const [x, z, a, s, n] of [[0.44, 0.075, 1.0, 0.85, 4], [0.44, -0.075, -1.0, 0.85, 4], [0.33, 0.06, 2.2, 0.8, 4], [0.33, -0.06, -2.2, 0.8, 4], [-0.53, 0.075, 2.1, 0.85, 4], [-0.53, -0.075, -2.1, 0.85, 4], [-0.42, 0.06, 0.95, 0.8, 4], [-0.42, -0.06, -0.95, 0.8, 4]]) spray(x, z, a, s, n)
+      both(c, () => { for (const [x, z, s] of [[0.64, 0.17, 0.62], [-0.67, 0.17, 0.62]]) { spray(x, z, Math.sign(x) * 0.25 + (x > 0 ? Math.PI : 0), 0.8, 3); mum(x, z, s, plum, '#c79ad0') } spray(-0.05, 0.215, 0, 0.55, 5); spray(-0.05, 0.215, Math.PI, 0.55, 5); disc(c, pink, -0.05, 0.215, 0.022); disc(c, gold, -0.05, 0.215, 0.009) })
+      mum(0.385, 0, 1.18, pink, red); mum(-0.475, 0, 1.18, pink, red)
+      // Twofold joy, upright when the mat stands on its end
+      for (const [r, w, colour] of [[0.17, 0.011, red], [0.156, 0.004, green]]) { c.beginPath(); c.arc(-0.05, 0, r, 0, TAU); c.strokeStyle = colour; c.lineWidth = w; c.stroke() }
+      c.save(); c.translate(-0.05, 0); c.rotate(TAU / 4); c.scale(0.0232, 0.0232); c.fillStyle = red
+      for (const k of [1, -1]) for (const [x, y, w, h] of [[2.3, -4.6, 0.62, 2.5], [0.55, -3.9, 3.5, 0.55], [0.95, -2.5, 2.7, 0.5], [0.95, -1.5, 0.55, 1.6], [3.1, -1.5, 0.55, 1.6], [0.95, -1.5, 2.7, 0.45], [0.95, -0.35, 2.7, 0.45], [1.35, 0.45, 0.5, 0.7], [2.75, 0.45, 0.5, 0.7], [0, 1.1, 4.7, 0.58], [0.95, 2.2, 0.55, 2.2], [3.1, 2.2, 0.55, 2.2], [0.95, 2.2, 2.7, 0.5], [0.95, 3.9, 2.7, 0.5]]) c.fillRect(k > 0 ? x : -x - w, y, w, h)
+      c.restore()
+    }
+    for (let x = -half; x < half; x += 0.0046) { c.fillStyle = `rgb(${rnd() < 0.5 ? '92 70 20' : '255 248 214'} / ${mix(0.02, 0.2, rnd() ** 2)})`; c.fillRect(x, -EDGE, 0.0046, 2 * EDGE); c.fillStyle = 'rgb(84 60 18 / .42)'; c.fillRect(x, -EDGE, 0.0011, 2 * EDGE) }
+    for (let z = -EDGE; z < EDGE; z += 0.0223) { c.fillStyle = 'rgb(90 66 22 / .3)'; c.fillRect(-half, z, 2 * half, 0.0016) }
+    band(half - 0.03, 0.2, red); for (const x of [0.135, 0.12]) band(half - x, 0.005, gold); c.fillStyle = '#efe0b4'; c.fillRect(-half - 0.1, -EDGE, 0.147, 2 * EDGE); band(-half + 0.052, 0.012, red)
+  },
+
+  // Half a watermelon: flesh and seeds on top, the striped rind below, its stripes running together at both ends.
+  'dua-hau'(c, shape, deck) {
+    const { half, width } = shape, rnd = random(8), green = '#28622f'
+    flood(c, half, deck ? green : '#94c25e')
+    if (!deck) {
+      const at = (x, a) => [x, widthAt(shape, x) * Math.cos(a)], N = 9
+      for (let k = 0; k < N; k++) {
+        const a = (k + 0.5) / N * Math.PI, side = d => span(90, t => { const x = mix(-half, half, t); return at(x, a + d * (0.075 + 0.055 * Math.sin(t * 40 + k * 3) * rnd() + 0.05 * rnd())) })
+        fill(c, green, [...side(1), ...side(-1).reverse()]); fill(c, '#173f20', span(60, t => { const x = mix(-half, half, t); return at(x, a + 0.03 * Math.sin(t * 31 + k)) }).flatMap(([x, z], i, all) => i % 2 ? [[x, z - 0.004]] : [[x, z + 0.002]]).concat(span(60, t => { const x = mix(half, -half, t); return at(x, a + 0.05) })))
+      }
+      for (let i = 0; i < 420; i++) disc(c, `rgb(226 240 180 / ${mix(0.05, 0.3, rnd())})`, mix(-half, half, rnd()), mix(-width, width, rnd()), mix(0.001, 0.004, rnd()))
+      return
+    }
+    for (const [by, colour] of [[0.007, '#6ea04a'], [0.013, '#c5dc97'], [0.02, '#f0f3d8'], [0.03, '#fbe9da'], [0.037, '#f8c4b4'], [0.044, '#f29a90'], [0.053, '#ec6a6a'], [0.065, '#e64c55'], [0.085, '#e03c49']]) fill(c, colour, rim(shape, by))
+    const ripe = (r, a) => [half * r * Math.cos(a), width * r * Math.sin(a)]
+    c.save(); trace(c, rim(shape, 0.055)); c.clip(); c.save(); c.scale(half, width); const heart = c.createRadialGradient(0, 0, 0, 0, 0, 0.8); heart.addColorStop(0, 'rgb(214 26 52 / .95)'); heart.addColorStop(0.55, 'rgb(222 38 58 / .7)'); heart.addColorStop(1, 'rgb(236 84 88 / 0)'); c.fillStyle = heart; c.fillRect(-1, -1, 2, 2); c.restore()
+    for (let i = 0; i < 2600; i++) { const r = Math.sqrt(rnd()) * 0.86, a = rnd() * TAU, [x, z] = ripe(r, a), l = mix(0.004, 0.014, rnd()), d = Math.atan2(z, x); stroke(c, rnd() < 0.55 ? `rgb(255 186 178 / ${mix(0.1, 0.42, rnd())})` : `rgb(150 6 28 / ${mix(0.08, 0.3, rnd())})`, mix(0.001, 0.0032, rnd()), [[x, z], [x + l * Math.cos(d), z + l * Math.sin(d)]]) }
+    c.restore()
+    for (const [r, n, off] of [[0.71, 26, 0], [0.56, 19, 0.4], [0.4, 11, 0.1]]) for (let i = 0; i < n; i++) {
+      const a = (i + off + 0.35 * (rnd() - 0.5)) / n * TAU, [x, z] = ripe(r + 0.07 * (rnd() - 0.5), a); c.save(); c.translate(x, z); c.rotate(Math.atan2(z * 2.4, x) + 0.5 * (rnd() - 0.5)); const s = mix(0.85, 1.15, rnd()); c.scale(s, s)
+      c.globalAlpha = 0.45; fill(c, '#a80f26', [...bend([-0.021, 0], [0.018, 0], [0.006, -0.024]), ...bend([0.018, 0], [-0.021, 0], [0.006, 0.024])]); c.globalAlpha = 1
+      fill(c, '#1f100e', [...bend([-0.0165, 0], [0.013, 0], [0.007, -0.0165]), ...bend([0.013, 0], [-0.0165, 0], [0.007, 0.0165])]); stroke(c, 'rgb(255 238 220 / .8)', 0.0017, [[-0.004, -0.0035], [0.006, -0.0042]]); c.restore()
+    }
+  },
+
+  // A long loaf with everything in it: pâté, two kinds of sausage, cucumber, pickles, coriander and chilli.
+  'banh-mi'(c, { half }, deck) {
+    const rnd = random(19), any = (a, b) => mix(a, b, rnd()), L = 0.9 * half, gape = x => 0.066 * Math.max(0, 1 - Math.abs(x / L) ** 5) ** 0.6
+    flood(c, half, across(c, deck ? [[0, '#e3a552'], [0.09, '#dc963f'], [0.15, '#c67c2d'], [0.205, '#9c591f'], [EDGE, '#7b4116']] : [[0, '#c98b42'], [0.1, '#bd7a34'], [0.19, '#93541f'], [EDGE, '#7b4116']]))
+    const ends = c.createLinearGradient(-half, 0, half, 0); for (const [t, a] of [[0, 0.75], [0.1, 0.35], [0.24, 0], [0.76, 0], [0.9, 0.35], [1, 0.75]]) ends.addColorStop(t, `rgb(104 50 14 / ${a})`); flood(c, half, ends)
+    for (let i = 0; i < 900; i++) disc(c, rnd() < 0.5 ? `rgb(255 226 160 / ${any(0.03, 0.22)})` : `rgb(96 44 10 / ${any(0.03, 0.2)})`, any(-half, half), any(-0.25, 0.25), any(0.001, 0.009) * rnd())
+    for (let i = 0; i < 100; i++) { let x = any(-half, half), z = any(-0.23, 0.23), a = any(-0.5, 0.5) + (rnd() < 0.3 ? 1.4 : 0); const crack = span(6, () => { x += any(0.008, 0.024) * Math.cos(a); z += 0.016 * Math.sin(a); a += any(-0.7, 0.7); return [x, z] }); stroke(c, 'rgb(84 36 8 / .55)', any(0.001, 0.0026), crack); stroke(c, 'rgb(255 224 160 / .4)', 0.001, crack.map(([x, z]) => [x, z + 0.0022])) }
+    if (!deck) { for (let x = -half; x < half; x += 0.034) for (let z = -0.13; z < 0.14; z += 0.034) { disc(c, 'rgb(92 46 14 / .5)', x, z, 0.0085); disc(c, 'rgb(236 190 120 / .4)', x - 0.002, z + 0.003, 0.005) } return }
+    const slit = by => [...span(60, t => { const x = mix(-L, L, t) * (1 + by / L); return [x, gape(x / (1 + by / L)) + by] }), ...span(60, t => { const x = mix(L, -L, t) * (1 + by / L); return [x, -gape(x / (1 + by / L)) - by] })]
+    // Lettuce hangs out over the crust, then the torn crumb, then the dark inside
+    both(c, () => { for (let i = 0; i < 17; i++) { const x = -L * 0.93 + i * L * 0.116 + any(-0.02, 0.02), r = any(0.05, 0.075), leaf = span(26, t => { const a = t * Math.PI, k = r * (1 + 0.14 * Math.sin(t * 34 + i)); return [x + 1.15 * k * Math.cos(a), gape(x) - 0.012 + 0.62 * k * Math.sin(a)] }); if (rnd() < 0.24) continue; c.save(); c.translate(0.004, 0.007); fill(c, 'rgb(70 30 6 / .45)', leaf); c.restore(); fill(c, rnd() < 0.5 ? '#6fae3c' : '#84bf49', leaf); stroke(c, '#b7dd7c', 0.0045, leaf.slice(1, -1)); for (const k of [-0.6, 0, 0.6]) stroke(c, 'rgb(214 236 160 / .7)', 0.002, bend([x, gape(x)], [x + k * r, gape(x) + 0.5 * r], [x + 0.3 * k * r, gape(x) + 0.4 * r])) } })
+    fill(c, 'rgb(74 32 8 / .5)', slit(0.0135)); fill(c, '#f4e0b4', slit(0.0095)); for (let i = 0; i < 260; i++) { const x = any(-L, L), k = rnd() < 0.5 ? 1 : -1; disc(c, rnd() < 0.5 ? 'rgb(202 156 92 / .6)' : 'rgb(255 248 224 / .8)', x, k * (gape(x) + any(0, 0.009)), any(0.001, 0.0035)) }
+    fill(c, '#5a2c14', slit(0)); c.save(); trace(c, slit(0)); c.clip()
+    for (let i = 0; i < 70; i++) disc(c, rnd() < 0.5 ? '#8c5534' : '#a26a44', any(-L, L), any(-0.05, 0.05), any(0.008, 0.02))
+    const round = (x, z, r, parts) => { disc(c, 'rgb(50 18 6 / .55)', x + 0.006, z + 0.004, r * 1.05); for (const [k, colour] of parts) disc(c, colour, x, z, r * k) }
+    for (let i = 0, x = -L; x < L; i++, x += 0.052) { round(x, -0.052, 0.05, i % 2 ? [[1, '#c08a58'], [0.95, '#efd9ba'], [0.7, '#f4e3c8']] : [[1, '#9e2a34'], [0.94, '#f6e6de'], [0.84, '#d9727a']]); if (!(i % 2)) for (let k = 0; k < 9; k++) disc(c, 'rgb(250 224 216 / .8)', x + any(-0.03, 0.03), -0.045 + any(-0.02, 0.03), any(0.001, 0.0035)) }
+    for (let x = -L + 0.03; x < L; x += 0.067) { round(x, 0.054, 0.047, [[1, '#2f6e2c'], [0.93, '#a9cf7a'], [0.84, '#dcecb9'], [0.5, '#c9e09c']]); for (let k = 0; k < 7; k++) disc(c, '#f3f4d4', x + 0.016 * Math.cos(k * 0.5 + 3.2), 0.054 + 0.018 * Math.sin(k * 0.5 + 3.2), 0.0028) }
+    for (let i = 0; i < 270; i++) { const x = any(-L, L), z = any(-0.026, 0.028), a = any(-0.65, 0.65), l = any(0.018, 0.045), path = bend([x - l * Math.cos(a), z - l * Math.sin(a)], [x + l * Math.cos(a), z + l * Math.sin(a)], [x + any(-0.012, 0.012), z + any(-0.012, 0.012)]); stroke(c, 'rgb(70 26 6 / .4)', 0.0085, path.map(([x, z]) => [x + 0.002, z + 0.003])); const orange = rnd() < 0.56; stroke(c, orange ? '#ea7419' : '#efe8cf', 0.0068, path); stroke(c, orange ? '#ffa24a' : '#fffdf0', 0.002, path.map(([x, z]) => [x, z - 0.0016])) }
+    for (let i = 0; i < 30; i++) { const x = any(-L, L), z = any(-0.03, 0.03), a = rnd() * TAU, tip = [x + 0.055 * Math.cos(a), z + 0.03 * Math.sin(a)]; stroke(c, '#3f8a34', 0.0032, bend([x, z], tip, [x + 0.02, z - 0.012])); for (const [k, r] of [[0, 0.0105], [-0.9, 0.0085], [0.9, 0.0085]]) for (const j of [-0.5, 0, 0.5]) disc(c, i % 2 ? '#3a9138' : '#57ad45', tip[0] + 0.011 * Math.cos(a + k + j), tip[1] + 0.011 * Math.sin(a + k + j), r * 0.62) }
+    for (let i = 0; i < 24; i++) { const x = any(-L, L), z = any(-0.032, 0.032), r = any(0.0075, 0.0115); c.save(); c.translate(x, z); c.rotate(rnd() * 3); c.scale(1, 0.72); disc(c, 'rgb(60 10 4 / .5)', 0.0025, 0.004, r); disc(c, '#c3140f', 0, 0, r); disc(c, '#f0563a', 0, 0, r * 0.72); disc(c, '#8e1a0c', 0, 0, r * 0.5); for (const k of [0, 2, 4]) disc(c, '#f7dd9c', r * 0.38 * Math.cos(k), r * 0.38 * Math.sin(k), r * 0.17); c.restore() }
+    c.restore(); stroke(c, 'rgb(60 24 6 / .55)', 0.004, slit(0), true); stroke(c, 'rgb(255 236 190 / .75)', 0.003, slit(0.0118), true)
+  },
+
+  // A carp as the woodcutters of Đông Hồ print it: flat colours a little beside a thick black line, on paper that glitters with ground shells.
+  'dong-ho'(c, shape, deck) {
+    const { half } = shape, rnd = random(52), any = (a, b) => mix(a, b, rnd()), ink = '#241d19', red = '#c4371f', gold = '#eaa92a', green = '#4c8a5c', blue = '#3f7288'
+    // A line cut in wood: it swells, wavers and runs out in a point.
+    const gouge = (width, points, colour = ink) => { const n = points.length - 1, side = points.map((p, i) => { const a = points[Math.max(0, i - 1)], b = points[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = width / 2 * (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.06 + i / n * 0.9)) ** 0.5) * any(0.84, 1.12); return [-(b[1] - a[1]) / l * w, (b[0] - a[0]) / l * w] }); fill(c, colour, [...points.map((p, i) => [p[0] + side[i][0], p[1] + side[i][1]]), ...points.map((p, i) => [p[0] - side[i][0], p[1] - side[i][1]]).reverse()]) }
+    const print = (colour, points) => { c.save(); c.translate(0.004, -0.0035); fill(c, colour, points); c.restore() }          // the colour block never sits quite right
+    flood(c, half, deck ? '#efe2c4' : '#b8321e')
+    for (let i = 0; i < 420; i++) { const z = any(-0.28, 0.28), x = any(-half - 0.2, half), l = any(0.15, 0.8); stroke(c, `rgb(255 252 240 / ${any(0.04, deck ? 0.42 : 0.13)})`, any(0.0008, 0.0028), [[x, z], [x + l, z + any(-0.003, 0.003)]]) }
+    for (let i = 0; i < 900; i++) disc(c, `rgb(255 255 255 / ${any(0.2, 0.95)})`, any(-half, half), any(-0.28, 0.28), any(0.0005, 0.0016))
+    // Waves in rows, each a fan of lines
+    const fans = (points, colour, paper) => { for (const [x, z, r] of points) { disc(c, paper, x, z, r); for (const k of [0.96, 0.68, 0.4]) gouge(0.0055, span(18, t => [x + k * r * Math.cos(1.2 + t * 3.9), z + k * r * Math.sin(1.2 + t * 3.9)]), colour) } }
+    if (!deck) { const R = 0.075, all = []; for (let i = 0, x = -half - R; x < half + R; i++, x += R * 0.62) for (let z = -0.3 + (i % 2 ? R : 0); z < 0.38; z += 2 * R) all.push([x, z, R]); fans(all, '#f0c85e', '#b8321e'); stroke(c, ink, 0.012, rim(shape, 0.016), true); return }
+    c.save(); trace(c, rim(shape, 0.026)); c.clip()
+    // The moon in the water, lotus leaves
+    print(gold, span(40, t => [0.735 + 0.082 * Math.cos(t * TAU), 0.02 + 0.082 * Math.sin(t * TAU)])); gouge(0.008, span(50, t => [0.735 + 0.084 * Math.cos(t * 6.6), 0.02 + 0.084 * Math.sin(t * 6.6)])); gouge(0.013, span(30, t => [0.735 + 0.064 * Math.cos(1.3 + t * 3.2), 0.02 + 0.064 * Math.sin(1.3 + t * 3.2)]), red); gouge(0.007, span(20, t => [0.735 + 0.044 * Math.cos(1.7 + t * 2.4), 0.02 + 0.044 * Math.sin(1.7 + t * 2.4)]), red)
+    for (const [x, z, r, a] of [[0.3, -0.2, 0.085, 2.0], [-0.12, 0.225, 0.095, -1.9], [-0.5, -0.215, 0.08, 1.2]]) { const pad = span(40, t => { const b = a + 0.22 + t * (TAU - 0.44), k = r * (1 + 0.05 * Math.sin(t * 40)); return [x + k * Math.cos(b), z + k * Math.sin(b)] }); print(green, [[x, z], ...pad]); gouge(0.007, [[x, z], ...pad, [x, z]]); for (let i = 1; i < 8; i++) { const b = a + 0.22 + i / 8 * (TAU - 0.44); gouge(0.0036, bend([x, z], [x + 0.86 * r * Math.cos(b), z + 0.86 * r * Math.sin(b)], [x + 0.4 * r * Math.cos(b + 0.15), z + 0.4 * r * Math.sin(b + 0.15)])) } }
+    fans([[-0.8, 0.06, 0.055], [-0.86, -0.03, 0.055], [-0.8, -0.12, 0.05], [-0.72, 0.15, 0.05], [-0.72, -0.02, 0.05]], blue, '#efe2c4')
+    // The carp: s runs from the root of the tail to the snout, d from its back to its belly
+    const N = 60, line = flow([[-0.46, 0.055], [-0.28, 0.0], [-0.02, -0.035], [0.22, -0.008], [0.41, 0.03], [0.555, 0.03]], false, 24), spine = s => line[Math.round(Math.min(1, Math.max(0, s)) * (line.length - 1))], thick = s => 0.112 * Math.sin(Math.PI * Math.min(1, s) ** 1.3) ** 0.72 + 0.03 * (1 - s) ** 1.5
+    const on = (s, d) => { const a = spine(s - 0.012), b = spine(s + 0.012), l = Math.hypot(b[0] - a[0], b[1] - a[1]), p = spine(s), r = thick(s) * d; return [p[0] - (b[1] - a[1]) / l * r, p[1] + (b[0] - a[0]) / l * r] }, edge = (d, from = 0, to = 1, n = N) => span(n, t => on(mix(from, to, t), d))
+    const fin = (colour, points, rays) => { print(colour, points); gouge(0.0085, [...points, points[0]]); for (const r of rays) gouge(0.0042, r) }
+    const tail = [on(0.03, -1), ...bend([-0.52, 0.02], [-0.74, -0.075], [-0.63, -0.06]), ...bend([-0.74, -0.075], [-0.62, 0.07], [-0.63, 0.02]), ...bend([-0.62, 0.07], [-0.71, 0.205], [-0.63, 0.14]), ...bend([-0.71, 0.205], [-0.47, 0.095], [-0.56, 0.2]), on(0.03, 1)]
+    fin(red, tail, [[-0.7, -0.062], [-0.69, -0.03], [-0.655, 0.012], [-0.63, 0.052], [-0.635, 0.1], [-0.665, 0.145], [-0.685, 0.18]].map(p => bend([-0.475, 0.058], p, [-0.57, p[1] * 0.45 + 0.05])))
+    const back = [...edge(-0.95, 0.72, 0.28, 16), ...flow([on(0.28, -1), on(0.3, -1.75), on(0.4, -1.66), on(0.52, -1.72), on(0.63, -1.75), on(0.72, -1)], false, 6)]; fin(red, back, [0.33, 0.39, 0.45, 0.51, 0.57, 0.63, 0.68].map(s => bend(on(s, -1), on(s - 0.035, -1.55), on(s - 0.035, -1.2))))
+    for (const [s, l, w] of [[0.42, 0.12, 0.055], [0.17, 0.085, 0.04]]) { const root = on(s, 0.9), tip = [root[0] - l, root[1] + w], low = [root[0] - l * 0.25, root[1] + w * 1.25]; fin(red, [...bend(on(s + 0.03, 0.9), low, [root[0] + 0.02, root[1] + w * 0.7]), ...bend(low, tip, [root[0] - l * 0.6, root[1] + w * 1.35]), ...bend(tip, on(s - 0.05, 0.9), [root[0] - l * 0.5, root[1] + w * 0.4])], [0.25, 0.5, 0.75].map(k => bend(root, low.map((v, i) => mix(v, tip[i], k)), [root[0] - l * 0.25, root[1] + w * 0.5]))) }
+    print(red, [...edge(-1), ...edge(0.15).reverse()]); print(gold, [...edge(0.12), ...edge(1).reverse()])
+    for (let i = 0; i < 19; i++) for (let j = -3; j <= 3; j++) { const s = 0.775 - i * 0.039, d = (j + (i % 2 ? 0.5 : 0)) * 0.29; if (Math.abs(d) > 0.93 || s < 0.06) continue; const [a, m, b] = [on(s, d - 0.155), on(s - 0.05, d), on(s, d + 0.155)], arc = [...bend(a, m, on(s - 0.05, d - 0.15)), ...bend(m, b, on(s - 0.05, d + 0.15))]; fill(c, d < 0.1 ? 'rgb(234 169 42 / .85)' : 'rgb(255 243 210 / .75)', arc); gouge(0.0052, arc); gouge(0.0032, bend(on(s - 0.004, d), on(s - 0.034, d), on(s - 0.02, d + 0.03))) }
+    // Head
+    const gill = [...bend(on(0.73, -0.98), on(0.765, 0.1), on(0.8, -0.5)), ...bend(on(0.765, 0.1), on(0.72, 0.98), on(0.79, 0.62))]; fill(c, gold, [...gill, ...edge(1, 0.72, 1, 24), ...edge(-1, 0.73, 1, 24).reverse()]); fill(c, red, [...gill.slice(0, 11), ...edge(-0.3, 0.8, 1, 24), ...edge(-1, 0.73, 1, 24).reverse()]); gouge(0.0095, gill); gouge(0.005, bend(on(0.765, -0.5), on(0.76, 0.66), on(0.83, 0.15)))
+    const [ex, ez] = on(0.875, -0.32); disc(c, ink, ex, ez, 0.0235); disc(c, '#f7efda', ex, ez, 0.0185); disc(c, ink, ex + 0.003, ez, 0.0105); disc(c, '#f7efda', ex + 0.006, ez - 0.004, 0.003)
+    gouge(0.01, edge(-1)); gouge(0.01, edge(1)); gouge(0.007, bend(on(0.995, 0.1), on(0.93, 0.52), on(0.955, 0.2))); for (const [a, b, m] of [[on(0.985, 0.5), [0.6, 0.115], [0.63, 0.06]], [on(0.95, 0.9), [0.52, 0.14], [0.55, 0.115]], [on(0.995, -0.4), [0.62, -0.045], [0.63, 0.0]]]) gouge(0.0062, bend(a, b, m))
+    const side = on(0.69, 0.55); fin(gold, [...bend(side, [side[0] - 0.13, side[1] + 0.07], [side[0] - 0.03, side[1] + 0.075]), ...bend([side[0] - 0.13, side[1] + 0.07], side, [side[0] - 0.09, side[1] - 0.012])], [0.3, 0.6].map(k => bend(side, [side[0] - 0.105, side[1] + 0.075 - 0.05 * k], [side[0] - 0.05, side[1] + 0.045 - 0.03 * k])))
+    // The seal of the workshop
+    c.save(); c.translate(0.52, -0.155); c.rotate(TAU / 4); print(red, [[-0.024, -0.024], [0.024, -0.024], [0.024, 0.024], [-0.024, 0.024]]); for (const l of [[[-0.013, -0.012], [0.017, -0.012]], [[-0.013, 0.004], [0.017, 0.004]], [[0.002, -0.018], [0.002, 0.014]], [[-0.013, 0.014], [0.017, 0.014]]]) stroke(c, '#f4e8cc', 0.0042, l); c.restore(); c.restore()
+    stroke(c, ink, 0.011, rim(shape, 0.017), true); stroke(c, ink, 0.0032, rim(shape, 0.03), true)
+  },
+
+  // Seven bamboo poles bleached by salt and sun, tied to three bars with rope.
+  'be-tre'(c, shape, deck) {
+    const { half } = shape, rnd = random(33), any = (a, b) => mix(a, b, rnd()), all = poles(shape), r = shape.width / all.length, tones = ['#bfa553', '#a79f4a', '#cbb064', '#b89d4c', '#a3a254', '#c9ae5e', '#b0a052']
+    flood(c, half, '#22180b')
+    all.forEach(([z, from, to], j) => {
+      c.save(); c.beginPath(); c.rect(from, z - r, to - from, 2 * r); c.clip(); c.fillStyle = deck ? tones[j] : '#8d7a3c'; c.fillRect(-half, z - r, 2 * half, 2 * r)
+      for (let i = 0; i < 70; i++) { const x = any(-half - 0.3, half), at = z + any(-r, r); stroke(c, rnd() < 0.5 ? `rgb(255 244 196 / ${any(0.05, 0.3)})` : `rgb(70 62 18 / ${any(0.05, 0.28)})`, any(0.0008, 0.0036), [[x, at], [x + any(0.1, 0.5), at + any(-0.002, 0.002)]]) }
+      for (let i = 0; i < 9; i++) { const x = any(from, to), l = any(0.03, 0.1), g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgb(${rnd() < 0.5 ? '96 116 52' : '120 82 34'} / ${any(0.15, 0.4)})`); g.addColorStop(1, 'rgb(100 90 40 / 0)'); c.save(); c.translate(x, z + any(-0.02, 0.02)); c.scale(l, 0.024); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore() }
+      for (let x = from + any(0.08, 0.26); x < to; x += any(0.25, 0.34)) { const bar = (d, w, colour) => { c.fillStyle = colour; c.fillRect(x + d - w / 2, z - r, w, 2 * r) }; bar(-0.012, 0.02, 'rgb(250 246 224 / .28)'); bar(0.008, 0.012, 'rgb(60 44 12 / .25)'); bar(0, 0.0052, '#4b3712'); bar(-0.0045, 0.0036, '#efe0a6') }
+      const g = c.createLinearGradient(0, z - r, 0, z + r); for (const [t, colour] of [[0, 'rgb(28 18 4 / .85)'], [0.12, 'rgb(40 28 6 / .45)'], [0.32, 'rgb(255 250 214 / .22)'], [0.5, 'rgb(255 250 214 / .05)'], [0.86, 'rgb(40 28 6 / .42)'], [1, 'rgb(28 18 4 / .85)']]) g.addColorStop(t, colour); c.fillStyle = g; c.fillRect(-half, z - r, 2 * half, 2 * r)
+      for (const [x, w] of [[from, 0.014], [to - 0.014, 0.014]]) { c.fillStyle = '#ead9a2'; c.fillRect(x, z - r, w, 2 * r) } c.restore()
+    })
+    const rope = (points, w = 0.0085) => { stroke(c, '#3a2a10', w + 0.004, points); stroke(c, '#dccb9c', w, points); const n = points.length - 1; for (let i = 0; i < n; i++) for (const t of [0.25, 0.75]) { const [x, z] = [0, 1].map(k => mix(points[i][k], points[i + 1][k], t)), d = Math.atan2(points[i + 1][1] - points[i][1], points[i + 1][0] - points[i][0]) + 0.9; stroke(c, '#8f7a48', 0.0016, [[x - w * 0.42 * Math.cos(d), z - w * 0.42 * Math.sin(d)], [x + w * 0.42 * Math.cos(d), z + w * 0.42 * Math.sin(d)]]) } }
+    for (const x of BARS) {
+      const w = shape.width - 0.02; if (deck) { const g = c.createLinearGradient(x - 0.019, 0, x + 0.019, 0); for (const [t, colour] of [[0, '#4d3a16'], [0.3, '#8f7636'], [0.55, '#b99f56'], [1, '#54401a']]) g.addColorStop(t, colour); c.fillStyle = 'rgb(20 12 2 / .5)'; c.fillRect(x - 0.03, -w, 0.052, 2 * w); c.fillStyle = g; c.fillRect(x - 0.018, -w, 0.036, 2 * w); for (const z of [-0.19, 0.045, 0.235]) { c.fillStyle = '#3f2e10'; c.fillRect(x - 0.018, z, 0.036, 0.004); c.fillStyle = '#e4d294'; c.fillRect(x - 0.018, z + 0.004, 0.036, 0.003) } }
+      for (const [z] of all) for (const d of [-0.005, 0.005]) { if (!deck) { rope(span(4, t => [x + 3 * d + 0.004 * Math.sin(t * 3), z + mix(-r, r, t)])); continue } rope(span(4, t => [x + mix(-0.032, 0.032, t) + d, z + mix(-0.03, 0.03, t)])); rope(span(4, t => [x + mix(-0.032, 0.032, t) + d, z + mix(0.03, -0.03, t)])) }
+    }
+  },
+
+  // The face of a drum of the Đông Sơn people: a star of fourteen rays, rings of circles, teeth and feathers, a dance, and the
+  // birds that fly against the clock round all of it. What is raised is polished, what lies deeper has turned green.
+  'trong-dong'(c, { half: R }, deck) {
+    const rnd = random(14), any = (a, b) => mix(a, b, rnd()), line = '#f0c578', field = deck ? '#8a6430' : '#6d5630', deep = '#3b2a10'
+    const circle = (x, y, r, w, colour = line) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.strokeStyle = colour; c.lineWidth = w; c.stroke() }, ring = (r, w) => { circle(0, 0, r - w * 0.4, w * 1.5, deep); circle(0, 0, r, w) }
+    // draw sees x point outwards and y along the ring, with the clock; off by a little and dark first, for the shadow in the mould
+    const round = (n, r, draw, turn = 0) => { for (let i = 0; i < n; i++) for (const lit of [0, 1]) { c.save(); c.rotate((i + turn) / n * TAU); c.translate(r - (lit ? 0 : 0.0022), lit ? 0 : 0.0022); draw(lit ? line : deep, i); c.restore() } }
+    c.fillStyle = field; c.fillRect(-R, -R, 2 * R, 2 * R)
+    for (let i = 0; i < 160; i++) { const a = rnd() * TAU, r = R * Math.sqrt(rnd()), s = any(0.02, 0.1), g = c.createRadialGradient(0, 0, 0, 0, 0, s); g.addColorStop(0, `rgb(${rnd() < 0.6 ? '52 132 112' : rnd() < 0.5 ? '40 92 96' : '64 40 14'} / ${any(0.12, deck ? 0.42 : 0.6)})`); g.addColorStop(1, 'rgb(52 120 104 / 0)'); c.save(); c.translate(r * Math.cos(a), r * Math.sin(a)); c.fillStyle = g; c.fillRect(-s, -s, 2 * s, 2 * s); c.restore() }
+    if (!deck) { round(32, 0.5, colour => { c.fillStyle = colour; for (const z of [-0.0135, 0.0135]) c.fillRect(0, z - 0.0025, 0.2, 0.005); for (let x = 0; x < 0.2; x += 0.012) c.fillRect(x, -0.011, 0.0045, 0.022) }); ring(0.647, 0.006); ring(0.668, 0.004); return }
+    // The sun, with peacock feathers between its rays
+    round(14, 0, colour => { fill(c, colour, [[0.03, -0.0128], [0.132, 0], [0.03, 0.0128]]) }); round(14, 0, colour => { for (const x of [0.082, 0.1, 0.118]) stroke(c, colour, 0.0032, [[x - 0.004, -(x - 0.066) * 0.2], [x + 0.008, 0], [x - 0.004, (x - 0.066) * 0.2]]) }, 0.5); disc(c, deep, -0.002, 0.002, 0.05); disc(c, line, 0, 0, 0.049); disc(c, '#ffe0a0', 0, 0, 0.03)
+    for (const [r, w] of [[0.142, 0.005], [0.152, 0.003], [0.176, 0.003], [0.21, 0.003], [0.221, 0.006], [0.33, 0.006], [0.341, 0.003], [0.371, 0.003], [0.381, 0.006], [0.516, 0.006], [0.527, 0.003], [0.561, 0.003], [0.598, 0.006], [0.656, 0.009]]) ring(r, w)
+    round(48, 0.164, colour => disc(c, colour, 0, 0, 0.0048))
+    const eyes = (n, r, s) => round(n, r, colour => { circle(0, 0, s, 0.0032, colour); disc(c, colour, 0, 0, s * 0.33); stroke(c, colour, 0.0028, [[-s * 0.8, s * 0.6], [s * 0.8, Math.PI * 2 * r / n - s * 0.6]]) }); eyes(32, 0.193, 0.0118); eyes(88, 0.544, 0.0118)
+    round(120, 0.356, colour => fill(c, colour, [[-0.0105, -0.007], [0.0105, 0.001], [0.0105, 0.005], [-0.0105, -0.003]])); round(116, 0.567, colour => fill(c, colour, [[0, -0.0135], [0.024, 0], [0, 0.0135]])); round(150, 0.664, colour => { c.fillStyle = colour; c.fillRect(0, -0.004, 0.04, 0.008) })
+    // Dancers in feathers: heads to the outside, walking against the clock, every third one beats a small drum
+    round(18, 0.23, (colour, i) => {
+      const s = (w, ...p) => stroke(c, colour, w, p); for (const [h, u] of [[0.086, 0.02], [0.092, 0.006], [0.092, -0.008], [0.085, -0.02]]) stroke(c, colour, 0.0036, bend([0.058, 0], [h, u], [0.076, u * 0.3])); disc(c, colour, 0.055, -0.001, 0.0066); s(0.0024, [0.056, -0.006], [0.0585, -0.0125])
+      fill(c, colour, [[0.05, -0.004], [0.046, 0.005], [0.026, 0.005], [0.004, 0.021], [0.004, 0.0125], [0.017, 0.002], [0.004, -0.003], [0.004, -0.0115], [0.026, -0.005]]); s(0.004, [0.044, -0.002], [0.035, -0.013], [0.04, -0.021])
+      if (i % 3) { s(0.0034, [0.002, -0.022], [0.074, -0.022]); fill(c, colour, [[0.066, -0.026], [0.086, -0.022], [0.066, -0.018]]) } else { fill(c, colour, [[0.004, -0.032], [0.02, -0.03], [0.027, -0.034], [0.027, -0.014], [0.02, -0.018], [0.004, -0.016]]) }
+    })
+    // The birds
+    round(12, 0.45, colour => {
+      c.scale(1.12, -1.12); const dark = colour === deep ? deep : '#6b4c20'
+      for (const k of [1, -1]) { fill(c, colour, [[0.006, 0.014], [0.05, -0.026], [0.047, -0.044], [0.006, -0.034]].map(([v, u]) => [k * v, u])); for (const t of [0.25, 0.5, 0.75]) stroke(c, dark, 0.0022, [[k * mix(0.008, 0.046, t), mix(0.006, -0.026, t)], [k * mix(0.008, 0.044, t), mix(-0.03, -0.041, t)]]) }
+      fill(c, colour, [[0.006, -0.03], [0.024, -0.094], [0.011, -0.086], [0, -0.1], [-0.011, -0.086], [-0.024, -0.094], [-0.006, -0.03]]); for (const k of [-0.5, 0.5]) stroke(c, dark, 0.0022, [[k * 0.008, -0.044], [k * 0.022, -0.084]])
+      fill(c, colour, [...bend([0, 0.052], [0, -0.05], [0.019, 0.002]), ...bend([0, -0.05], [0, 0.052], [-0.019, 0.002])]); disc(c, colour, 0.001, 0.05, 0.0105); fill(c, colour, [[0.0085, 0.052], [0.002, 0.112], [-0.006, 0.054]])
+      for (const [v, u, b] of [[0.036, 0.004, 0.03], [0.028, 0.014, 0.022]]) stroke(c, colour, 0.0042, bend([0.008, 0.047], [v, u], [b, 0.046])); disc(c, dark, 0.0025, 0.053, 0.0034); disc(c, colour, 0.0025, 0.053, 0.0014)
+    })
+    for (let i = 0; i < 700; i++) { const a = rnd() * TAU, r = R * Math.sqrt(rnd()); disc(c, rnd() < 0.6 ? `rgb(70 150 126 / ${any(0.1, 0.5)})` : `rgb(40 24 6 / ${any(0.1, 0.5)})`, r * Math.cos(a), r * Math.sin(a), any(0.0008, 0.0045) * rnd()) }
+  },
+
   // Split bamboo in a twill, each strip over two and under two: across the bottom, then in rows round the sides, with a bound hoop for
   // the rim. The outside is dark from the resin that keeps the sea out, under a worn band of blue paint. Seen from above, the sides
   // are narrow rings (board.js).
@@ -287,10 +449,10 @@ export function postcard({ id }, canvas) {
 }
 
 // How far to either side of the middle the drawing of a board reaches.
-export const reachOf = ({ deep, width }) => deep ? width : EDGE
-// Draws one side in a box of w by h pixels at (0, y), stretched to the board's length and that reach.
-function sheet(c, board, deck, y, w, h) {
-  c.save(); c.beginPath(); c.rect(0, y, w, h); c.clip(); c.translate(w / 2, y + h / 2); c.scale(w / 2 / board.shape.half, h / 2 / reachOf(board.shape)); c.lineJoin = c.lineCap = 'round'
+export const reachOf = ({ width }) => Math.max(EDGE, width)
+// Draws one side in a box of w by h pixels at (x, y), stretched to the board's length and that reach.
+function sheet(c, board, deck, x, y, w, h) {
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x + w / 2, y + h / 2); c.scale(w / 2 / board.shape.half, h / 2 / reachOf(board.shape)); c.lineJoin = c.lineCap = 'round'
   ART[board.id](c, board.shape, deck); c.restore()
 }
 // The blanket every grandmother keeps in her wardrobe: a peacock among peonies on red plush. One unit wide, the edge at the neck on top.
@@ -329,13 +491,14 @@ export function blanket(canvas = document.createElement('canvas')) {
 // Both sides on one canvas for the graphics card: the deck in the upper half, the underside in the lower one.
 export const SHEET = { w: 2048, h: 1024 }
 export function deckSheet(board, canvas = document.createElement('canvas')) {
-  canvas.width = SHEET.w; canvas.height = SHEET.h; const c = canvas.getContext('2d')
-  sheet(c, board, true, 0, SHEET.w, SHEET.h / 2); sheet(c, board, false, SHEET.h / 2, SHEET.w, SHEET.h / 2)
+  canvas.width = SHEET.w; canvas.height = SHEET.h; const c = canvas.getContext('2d'), disc = isRound(board.shape), w = SHEET.w / (disc ? 2 : 1), h = SHEET.h / (disc ? 1 : 2)
+  // A round board has them side by side: the deck on the left, the underside on the right.
+  sheet(c, board, true, 0, 0, w, h); sheet(c, board, false, SHEET.w - w, SHEET.h - h, w, h)
   return canvas
 }
-// The board standing on its tail, deck towards the customer; the longest one fills the height, and so does a basket.
+// The board standing on its tail, deck towards the customer; the longest one fills the height, and so does a round one.
 export function portrait(board, canvas, longest) {
-  const c = canvas.getContext('2d'), { width: w, height: h } = canvas, { shape } = board, k = h * 0.97 / 2 / (shape.deep ? shape.half : longest)
+  const c = canvas.getContext('2d'), { width: w, height: h } = canvas, { shape } = board, k = h * 0.97 / 2 / (isRound(shape) ? shape.half : longest)
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.translate(w / 2, h - (h * 0.015 + shape.half * k)); c.rotate(-Math.PI / 2); c.scale(k, k); c.lineJoin = c.lineCap = 'round'
   c.save(); trace(c, outline(shape)); c.clip(); ART[board.id](c, shape, true)
   // Light from the left, falling off towards the right rail; in a basket it falls on the far side.

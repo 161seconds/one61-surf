@@ -96,9 +96,13 @@ body:not([data-mode=shop]) #shop { display: none }
 .rack label::before { content: ''; position: absolute; left: 0; right: 0; height: 3px; top: calc(8px + var(--m) * .13); background: var(--sand) }
 .rack:is([data-kind=board], [data-kind=extra]) label::before { height: 9px; top: auto; bottom: calc(36px + var(--m)); background: linear-gradient(#efdcae, #b08c50 70%, #7f6231) }
 .rack canvas { position: relative; display: block; height: calc(var(--m) * var(--tall)); margin: 0 auto 8px; transition: transform .18s; transform-origin: 50% 100% } .rack label:hover canvas, .rack input:checked ~ canvas { transform: scale(1.07) }
-/* Boards: six and a basket, 4.72 m in one row. */
-.rack[data-kind=board] { --m: min(13vh, (min(52vw, 720px) - var(--edge) - 114px) / 4.72); align-items: flex-end } .rack[data-kind=board] label { padding: 10px 4px 0 }
-@media (min-width: 901px) and (max-width: 1260px) { .rack[data-kind=board] label { padding: 10px 2px 0 } .rack[data-kind=board] .tag { padding: 0 2px; font-size: 14px } }
+/* Boards: seven above, the four dearest long ones and the two round ones below, about 4.5 m each. --words is what everything else needs of the height. */
+.rack[data-kind=board] { --words: 87px; --m: min(18.6vh - var(--words), (min(52vw, 720px) - var(--edge) - 60px) / 4.7); flex-wrap: wrap; align-items: flex-end } .rack[data-kind=board] label { flex: 0 0 14.28%; min-width: 0; padding: 10px 0 0 } .rack[data-kind=board] label:nth-last-child(-n + 2) { flex-basis: 21.4% }
+@media (min-width: 901px) { .rack[data-kind=board] .tag { padding: 0 1px; font-size: clamp(12.5px, 1.3vw, 16px) } }
+@media (max-width: 1100px) { .rack[data-kind=board] { --words: 93px } }      /* the text needs another line */
+/* On a laptop the words move closer together and leave the shelves more room. */
+@media (max-height: 820px) { #shop { padding-block: 14px 16px; gap: 9px } #shop h2 { font-size: clamp(32px, 2.6vw, 40px) } .rack[data-kind=board] { --words: 75px; row-gap: 4px } }
+@media (max-height: 820px) and (max-width: 1100px) { .rack[data-kind=board] { --words: 80px } }
 /* Clothes: four sets of shorts, then three of long trousers. */
 .rack[data-kind=outfit] { --m: 11.5vh; flex-wrap: wrap } .rack[data-kind=outfit] label { flex: 1 0 22% } .rack[data-kind=outfit] canvas { transform-origin: 50% 9% }
 /* Extras: eleven, on two shelves of six, or on three of four where the window is high enough for larger pictures. */
@@ -142,7 +146,7 @@ body[data-lab] #print { display: none } body[data-lab] #title, body[data-lab] #r
   #shop { width: 60vw; padding: 10px 56px 12px var(--edge); background: linear-gradient(90deg, rgb(5 47 58 / .95) 86%, transparent); display: grid; grid-template: auto minmax(96px, 1fr) auto auto / 1fr auto; gap: 4px 12px } #shop > * { grid-column: 1 / -1; min-width: 0 } #shop header { display: contents } #shop h2 { position: absolute; clip-path: inset(50%) }
   #shop .purse { grid-area: 3 / 2; align-self: start; font-size: 20px } #aisles { gap: clamp(8px, 2.4vw, 20px); font-size: clamp(16px, 4.7vmin, 18px) }      /* the purse goes next to the name of the article */
   #racks { container-type: size } .rack { overflow-x: auto; scrollbar-width: none; padding: 0 34px 7px 0; mask: linear-gradient(90deg, #000 calc(100% - 40px), transparent) }
-  .rack[data-kind=board] { --m: min((100cqh - 52px) / 2.72, (100cqw - 92px) / 4.72) }
+  .rack[data-kind=board] { --m: calc((100cqh - 52px) / 2.72); flex-wrap: nowrap } .rack[data-kind=board] label:nth-child(n) { flex: none; padding: 10px 5px 0 }
   .rack:is([data-kind=outfit], [data-kind=extra]) { flex-wrap: nowrap } .rack:is([data-kind=outfit], [data-kind=extra]) label { flex: none }
   .rack[data-kind=extra] { --m: calc(min(100cqh - 60px, 30cqw) / 1.2) }
   @container (min-height: 260px) and (min-width: 480px) { .rack[data-kind=extra] { --m: calc(min((100cqh - 19px) / 2 - 53px, (100cqw - 34px) / 6 - 20px) / 1.2); flex-wrap: wrap } .rack[data-kind=extra] label { flex: 0 0 16.6% } }      /* room for all of them after all */

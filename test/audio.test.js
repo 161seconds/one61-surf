@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SCALE, createAudio, mixFor, pluck } from '../src/audio.js'
+import { BOARDS } from '../src/gear.js'
 import { tuned } from '../src/music.js'
 
 const RATE = 44100
@@ -100,6 +101,12 @@ test('with the music off the sea and whatever answers the rider can still be hea
 test('no note is held during a jump while the music is off, and one that is held already goes silent', () => {
   const mood = t => ({ air: t > 6 && t < 7.8, trick: t > 6 && t < 7.8 }), long = heard => strings(heard).filter(s => s.size > 4 * 8000); assert.deepEqual(when(long(listen(12, mood, { music: false }))), [])
   const [held, more] = long(listen(7.5, mood, { cut: once(7, audio => { audio.music = false }) })); assert.equal(more, undefined); assert.equal(way(held), 0)
+})
+test('the bronze drum booms when it lands, also with the music off, and no other board does', () => {
+  for (const board of BOARDS) {
+    const deep = listen(2, () => ({ board }), { music: false, cut: once(1, audio => audio.hit({ type: 'air', spins: 0 })) }).filter(s => s.kind === 'tone' && s.now.frequency.set.at(-1)[0] < 120)
+    assert.equal(deep.length > 0, board.id === 'trong-dong', board.id); for (const s of deep) assert.ok(Math.abs(s.from - 1) < 0.02 && s.until > 1.8 && way(s) > 0)
+  }
 })
 test('a shell caught during a jump is as loud as one caught on the face', () => {
   const shell = air => strings(listen(7.2, t => ({ air: air && t > 6, trick: air && t > 6 }), { cut: once(7, audio => audio.hit({ type: 'shell', row: 2 })) })).find(s => Math.abs(s.from - 7.01) < 1e-6); assert.ok(way(shell(false)) > 0); assert.equal(way(shell(true)), way(shell(false)))

@@ -7,19 +7,33 @@ const FINS = [[-0.84, 0, 1.15, 0], [-0.62, 0.15, 0.8, -0.05], [-0.62, -0.15, 0.8
 export const BOARDS = [
   { id: 'mat-thuyen', name: 'Mắt Thuyền', price: 0, turn: 1, glide: 1, spin: 1, say: 'Vẽ đôi mắt như mũi ghe miền biển, để ván thấy đường về.',
     shape: { half: 1.02, width: 0.265, nose: [2.3, 0.62], tail: [2.9, 0.56], notch: 0, fins: FINS } },
+  // A sedge mat: its front is rolled up, its warp hangs out at the back.
+  { id: 'chieu-hoa', name: 'Chiếu Hoa', price: 150, turn: 1.03, glide: 0.92, spin: 1.1, say: 'Chiếu cói in hoa, trải ra mời khách, cuộn mũi lên là ra khơi.',
+    shape: { make: 'mat', half: 0.98, width: 0.29, nose: [60, 0.5], tail: [60, 0.5], notch: 0, fins: [] } },
   { id: 'la-chuoi', name: 'Lá Chuối', price: 200, turn: 0.93, glide: 1.1, spin: 0.94, say: 'Ván dài như tàu lá, đã trôi là khó dừng.',
     shape: { half: 1.36, width: 0.282, nose: [3.4, 0.5], tail: [3.2, 0.6], notch: 0, fins: [[-1.06, 0, 1.5, 0]] } },
+  { id: 'dua-hau', name: 'Dưa Hấu', price: 260, turn: 1.09, glide: 0.93, spin: 1.04, say: 'Nửa trái dưa mát lạnh. Đừng ăn hết trước khi vào bờ.',
+    shape: { make: 'melon', half: 0.86, width: 0.295, nose: [2.1, 0.52], tail: [2.1, 0.52], notch: 0, fins: [] } },
   { id: 'ca-chuon', name: 'Cá Chuồn', price: 320, turn: 1.02, glide: 0.97, spin: 1.1, say: 'Ván đuôi én, rời mặt nước là thành cá bay.',
     shape: { half: 0.9, width: 0.272, nose: [1.9, 0.74], tail: [5.5, 0.5], notch: 0.15, fins: [[-0.66, 0.15, 1.15, -0.04], [-0.66, -0.15, 1.15, 0.04]] } },
+  { id: 'banh-mi', name: 'Bánh Mì', price: 380, turn: 0.95, glide: 1.09, spin: 1, say: 'Ổ mì dài kẹp đủ thứ, vỏ giòn rụm, càng trôi càng thấy đói.',
+    shape: { make: 'loaf', half: 1.28, width: 0.24, nose: [2.6, 0.55], tail: [2.6, 0.55], notch: 0, fins: [] } },
   { id: 'tho-cam', name: 'Thổ Cẩm', price: 450, turn: 1.1, glide: 0.95, spin: 1.04, say: 'Hoa văn dệt vùng cao trên chiếc ván ngắn thích quẹo.',
     shape: { half: 0.94, width: 0.246, nose: [1.75, 0.86], tail: [4.6, 0.5], notch: 0, fins: [[-0.8, 0, 1, 0], [-0.58, 0.15, 1, -0.06], [-0.58, -0.15, 1, 0.06]] } },
+  { id: 'dong-ho', name: 'Đông Hồ', price: 520, turn: 1.04, glide: 1.04, spin: 1.04, say: 'Cá chép tranh Đông Hồ in trên giấy điệp, đang tìm đường hóa rồng.',
+    shape: { half: 1, width: 0.272, nose: [2.1, 0.7], tail: [2.3, 0.62], notch: 0, fins: FINS } },
   { id: 'men-lam', name: 'Men Lam', price: 600, turn: 1.06, glide: 1.06, spin: 1, say: 'Sen lam trên men trắng, bóng như bình gốm mới ra lò.',
     shape: { half: 1.1, width: 0.262, nose: [2, 0.7], tail: [2.4, 0.66], notch: 0, fins: FINS.map(([x, ...f]) => [x - 0.06, ...f]) } },
+  // The raft of the fishermen of Sầm Sơn: seven bamboo poles with their bow bent up.
+  { id: 'be-tre', name: 'Bè Tre', price: 700, turn: 0.97, glide: 1.1, spin: 1.03, say: 'Bè luồng của dân chài Sầm Sơn, sóng dữ cũng đè lên mà đi.',
+    shape: { make: 'raft', half: 1.34, width: 0.294, nose: [3, 0.4], tail: [8, 0.3], notch: 0, fins: [] } },
   { id: 'rong-ly', name: 'Rồng Lý', price: 800, turn: 1.08, glide: 1.08, spin: 1.08, say: 'Rồng vàng uốn khúc trên nền sơn mài. Con sóng cũng là một khúc rồng.',
     shape: { half: 1.06, width: 0.256, nose: [1.8, 0.8], tail: [2.6, 0.7], notch: 0.05, fins: FINS } },
+  { id: 'trong-dong', name: 'Trống Đồng', price: 1000, turn: 1.1, glide: 1.1, spin: 1.1, say: 'Mặt trống có ngôi sao, có chim Lạc. Đáp xuống nghe như sấm gọi mưa.',
+    shape: { make: 'drum', half: 0.7, width: 0.7, nose: [2, 0.5], tail: [2, 0.5], notch: 0, fins: [] } },
   // No board at all but a basket boat: round, its rim deep metres above the water.
   { id: 'thung-chai', name: 'Thúng Chai', price: 1500, turn: 1.06, glide: 0.95, spin: 1.1, say: 'Thuyền thúng đan bằng tre. Tròn vo nên xoay hướng nào cũng ưng.',
-    shape: { half: 0.78, width: 0.78, nose: [2, 0.5], tail: [2, 0.5], notch: 0, fins: [], deep: 0.42 } },
+    shape: { make: 'basket', half: 0.78, width: 0.78, nose: [2, 0.5], tail: [2, 0.5], notch: 0, fins: [], deep: 0.42 } },
 ]
 
 // How clothes are cut, in metres on the body as it is modelled (body.js): where the sleeve ends along the arm, the heights

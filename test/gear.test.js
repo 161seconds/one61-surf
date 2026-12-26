@@ -14,7 +14,7 @@ test('every article has its own name, a word about it and a fair price; one boar
   assert.equal(new Set(all.map(a => a.id)).size, all.length); assert.equal(new Set(all.map(a => a.name)).size, all.length)
   for (const a of all) { assert.ok(/^[a-z0-9-]+$/.test(a.id) && a.name && a.say.length > 10 && Number.isInteger(a.price), a.id); assert.ok(a.say.length <= 70, `${a.id}: ${a.say.length} letters do not fit on two lines of the card`) }
   for (const [kind, shelf] of Object.entries(SHELVES)) { assert.equal(shelf[0].price === 0, kind !== 'extra', kind); assert.ok(shelf.slice(1).every((a, i) => a.price > shelf[i].price), `${kind}: dearer from left to right`) }
-  assert.ok(BOARDS.length === 7 && BOARDS.slice(1, 6).every(b => b.price >= 200 && b.price <= 800)); assert.equal(BOARDS[6].id, 'thung-chai'); assert.ok(all.every(a => a === BOARDS[6] || a.price < BOARDS[6].price), 'the basket boat is the dearest thing in the shop')
+  const basket = BOARDS.at(-1); assert.ok(BOARDS.length === 13 && BOARDS.slice(1, -1).every(b => b.price >= 150 && b.price <= 1000)); assert.equal(basket.id, 'thung-chai'); assert.ok(all.every(a => a === basket || a.price < basket.price), 'the basket boat is the dearest thing in the shop')
   assert.ok(OUTFITS.length === 7 && OUTFITS[1].price === 40); assert.equal(SHELVES.scene, SCENES)
   assert.ok(EXTRAS.length === 11 && EXTRAS.every(a => a.price >= 40 && a.price <= 700))
 })
@@ -36,6 +36,7 @@ test('the first board is the plain one, the others differ from it by a tenth at 
   const { turn, glide, spin } = BOARDS[0]; assert.deepEqual([turn, glide, spin], [1, 1, 1])
   for (const b of BOARDS.slice(1)) { const t = [b.turn, b.glide, b.spin]; assert.ok(t.every(v => v >= 0.9 && v <= 1.1), b.id); assert.ok(t.some(v => v > 1), `${b.id} is better at nothing`) }
 })
+test('nothing turns, glides or spins better than the bronze drum', () => { const drum = find('board', 'trong-dong'); for (const b of BOARDS) for (const k of ['turn', 'glide', 'spin']) assert.ok(drum[k] >= b[k], `${b.id}: ${k}`) })
 test('what a board does better or worse fits on one short line, the good news first', () => {
   assert.equal(traits({ turn: 1, glide: 1, spin: 1 }), 'Việc gì cũng vừa phải.')
   assert.equal(traits({ turn: 0.93, glide: 1.1, spin: 1 }), 'Giữ tốc độ +10%, quẹo −7%')

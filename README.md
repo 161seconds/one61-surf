@@ -44,16 +44,27 @@ Press <kbd>B</kbd> at any time, even in the middle of a ride, and drag the seabe
 
 ## Spend your shells
 
-<img src="https://one61-surf.vercel.app/docs/store.jpg" width="100%" alt="The shop on the beach. Six boards and a round basket boat lean on a bamboo rail, each with its price. Beside them stands the surfer in a flowered set, a conical hat and a string of flowers, one hand on the basket boat.">
+<img src="https://one61-surf.vercel.app/docs/boards.jpg" width="100%" alt="The shop on the beach. Eleven long boards, a bronze drum and a round basket boat lean on two bamboo rails, each with its price. Beside them stands the surfer in a flowered set, a conical hat and a string of flowers, one hand on the bronze drum.">
 
 Turns, tubes and jumps earn shells, the coins of this game: one for every 100 points. Points for distance earn none. More shells lie on the wave itself. Follow their curved lines and you learn when to climb and when to drop. Each ride also brings three small jobs with a reward, such as staying in the tube for 3 seconds. Some of them only work after you reshape the seabed.
 
 Press <kbd>C</kbd> to open the shop. Click anything to try it before you buy it, and drag the surfer to see the back.
 
-- **Six more boards.** Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere. The most expensive one is not a board at all: it is a *thúng chai*, the round bamboo boat of Vietnamese fishermen.
+- **Twelve more boards.** Every board rides a little differently. It turns, keeps its speed or spins up to 10% better than the first one, and some pay for that elsewhere. Not all of them are boards: you can also ride a sedge mat, half a watermelon, a *bánh mì*, a bamboo raft and a bronze drum that booms when you land. The most expensive one is a *thúng chai*, the round basket boat of Vietnamese fishermen.
 - **Six sets of clothes**, from a sailor's shirt to an *áo bà ba*, the shirt of the Mekong delta.
 - **Eleven accessories**, from a pair of plastic sandals to the lion's head of the Mid-Autumn Festival. Wear one on each part of the body, seven at once. The scarf, the flowers and the peacock blanket swing with every turn and fly up when you jump. The star lantern shines in the dark.
 - **More places to surf**, shown below.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/drum.jpg" alt="From behind, inside a turquoise tube: the surfer in a flowered set crouches on a round bronze drum, its face covered in rings of birds and patterns, one hand reaching for the wall of water."></td>
+    <td width="50%"><img src="https://one61-surf.vercel.app/docs/banh-mi.jpg" alt="The surfer in a purple shirt, black trousers and a conical hat bends low over a board that is a loaf of bread, split along the middle and filled with ham, carrots and herbs. A fan of spray rises behind."></td>
+  </tr>
+  <tr>
+    <td align="center">Ride a drum of bronze</td>
+    <td align="center">Or something for the way home</td>
+  </tr>
+</table>
 
 Clothes and accessories are only for looks. Shells and purchases stay in your browser, next to your best score. Clearing the site's data removes them.
 

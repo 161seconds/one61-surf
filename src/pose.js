@@ -43,7 +43,7 @@ export function createPose() {
       if (r.state === 'fall' && !fresh) return tumble(r, dt)
       if (fresh) { up = [r.nx, r.ny, r.nz]; roll = 0; pitch = 0.05; felt = [0, 9.8, 0]; lastV = [r.vx, r.vy, r.vz]; hip = 0.74; hipV = 0; turn = 0; tube = 0; tuck = 0; hands = null; t = 0; doll = null; heading = r.yaw + r.spin; twist = 0 }
       t += dt
-      const k = tau => fresh ? 1 : ease(dt, tau), v = [r.vx, r.vy, r.vz], { feet, grab, bank, lift } = manner(r.board?.shape)
+      const k = tau => fresh ? 1 : ease(dt, tau), v = [r.vx, r.vy, r.vz], { feet, grab, bank, lift, high } = manner(r.board?.shape)
 
       // Board: lies on the water, banks into turns, lifts its nose when stalling or taking off.
       up = norm(lerp3(up, r.air ? norm([up[0] * 0.3, 1, up[2] * 0.3]) : [r.nx, r.ny, r.nz], k(r.air ? 0.4 : 0.05)))
@@ -54,7 +54,7 @@ export function createPose() {
       heading = r.yaw + r.spin; twist *= 1 - k(0.08); const a = heading + twist
       let f = flat([Math.cos(a), 0, Math.sin(a)], up), side = cross(f, up), u = up
       u = spin(u, f, roll); side = cross(f, u); f = spin(f, side, pitch); u = cross(side, f)
-      board.fwd = f; board.up = u; board.right = side; board.pos = add([r.x, r.y, r.z], u, 0.01 + lift * Math.abs(Math.sin(roll)))
+      board.fwd = f; board.up = u; board.right = side; board.pos = add([r.x, r.y, r.z], u, high + lift * Math.abs(Math.sin(roll)))
 
       // What the rider feels: gravity plus the pull of the turn. The body leans along it and the legs give under it.
       if (!fresh) { const pull = sub(v, lastV).map(x => clamp(x / dt, -45, 45)); pull[1] += 9.8; felt = lerp3(felt, pull, k(0.13)) }

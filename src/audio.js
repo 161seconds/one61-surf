@@ -37,7 +37,7 @@ export function mixFor(r, ashore = false) {
 const XE = 8                            // the string that is held during a jump
 
 export function createAudio(seed = 17) {
-  let ctx = null, on = true, playing = true, bus, layers, strings, held, voice, melody, plain, dry, wet, mode = 'bac', nextNote = 0, heat = 0, noise, aloft = null, jumps = 0; const music = createMusic(seed)
+  let ctx = null, on = true, playing = true, bus, layers, strings, held, voice, melody, plain, dry, wet, mode = 'bac', nextNote = 0, heat = 0, noise, aloft = null, jumps = 0, drum = false; const music = createMusic(seed)
   const param = (p, v, tau = 0.12) => p.setTargetAtTime(v, ctx.currentTime, tau)
 
   function build() {
@@ -87,6 +87,15 @@ export function createAudio(seed = 17) {
     s.connect(f).connect(g).connect(bus); s.start(t, Math.random() * 6); s.stop(t + seconds)
   }
 
+  // A bronze drum comes down on the water: deep tones that are no whole multiples of each other, each a little sharp when struck.
+  function boom() {
+    const t = ctx.currentTime
+    for (const [f, loud, ring] of [[74, 0.075, 1.9], [117, 0.06, 1.5], [181, 0.045, 1.1], [263, 0.025, 0.7]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f * 1.2, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.09)
+      g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.0005, t + ring); o.connect(g).connect(voice); o.start(t); o.stop(t + ring)
+    }
+  }
+
   // A dolphin calls: a whistle that climbs, dips and climbs again.
   function whistle(wait, high, side) {
     const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner()
@@ -109,7 +118,7 @@ export function createAudio(seed = 17) {
       if (!ctx || !on) return
       if (e.type === 'turn') splash(0.33, 0.55, 5200, 1800)
       else if (e.type === 'jump') splash(0.23, 0.3, 2600, 5200)
-      else if (e.type === 'air') { splash(0.5, 0.5, 2400, 500); if (e.spins) sweep(3, 12, 0.2) }
+      else if (e.type === 'air') { splash(0.5, 0.5, 2400, 500); if (drum) boom(); if (e.spins) sweep(3, 12, 0.2) }
       else if (e.type === 'tube') sweep(2, 11, 0.18)
       else if (e.type === 'fall') { splash(0.8, 1.9, 1800, 180); sweep(8, 1, 0.13) }
       else if (e.type === 'buy' || e.type === 'task' || e.type === 'passed') sweep(7, 11, 0.18)
@@ -124,7 +133,7 @@ export function createAudio(seed = 17) {
       param(roar.g.gain, 0.3 * m.roar * (1 - 0.35 * m.tube)); param(roar.f.frequency, 420 + 700 * m.roar * (1 - 0.6 * m.tube)); param(roar.p.pan, m.tube ? 0 : -0.45)
       param(wind.g.gain, 0.15 * m.wind * (1 - 0.7 * m.tube)); param(wind.f.frequency, 500 + 1100 * m.wind)
       param(water.g.gain, 0.08 * m.water * (1 + clamp(Math.abs(r.yawRate) / 2.7, 0, 1.5)), 0.06); param(tube.g.gain, 0.42 * m.tube, 0.2); param(tube.f.frequency, 210 + 90 * smooth(0, 3, r.tubeT))
-      param(wet.gain, 8 * m.echo, 0.25); param(dry.gain, 1 - 0.35 * m.tube, 0.25); mode = tune
+      param(wet.gain, 8 * m.echo, 0.25); param(dry.gain, 1 - 0.35 * m.tube, 0.25); mode = tune; drum = r.board?.shape.make === 'drum'
       const air = playing && !ashore && r.air && r.trick; if (air !== !!aloft) { if (air) aloft = hold(); else { aloft.fade(t); aloft = null }; param(plain.gain, air ? 0.12 : 1, 0.15) }
       heat += ((ashore ? 0.1 : clamp((r.combo - 1) / 4 + (r.covered ? 0.5 : 0) + (r.air ? 0.3 : 0), 0, 1)) - heat) * Math.min(1, dt)
       if (nextNote < t) nextNote = t + 0.1
