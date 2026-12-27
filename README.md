@@ -158,6 +158,8 @@ Pick a place in the shop, and a wall of foam rolls over the screen. Behind it yo
 
 On a touch screen, buttons lie under your thumbs during a ride. Hold two at once, or slide from one to the next.
 
+<img src="https://one61-surf.vercel.app/docs/phone.jpg" width="100%" alt="A ride on a phone held sideways. The surfer slows down under a steep turquoise wave, between golden shells. In the lower left corner are round buttons with arrows, in the lower right corner Lấy đà, Hãm and Nhảy. Hãm is held down and shines gold.">
+
 | Keyboard | Touch | What it does |
 | --- | --- | --- |
 | <kbd>←</kbd> or <kbd>A</kbd> | *←*, or drag left | climb the face of the wave |
