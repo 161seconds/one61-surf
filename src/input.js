@@ -3,20 +3,33 @@ const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'righ
 const OTHER = { left: 'right', right: 'left' }
 const DRAG = 22, TAP = 220, HOP = 120        // pixels before a drag counts, longest tap and length of the jump it gives, in ms
 
-export function createInput(keys, pad, now = () => performance.now()) {
-  const held = []                            // the keys that are down and what each one does, newest last
+export function createInput(keys, pad, buttons, now = () => performance.now()) {
+  const held = []                            // the keys and buttons that are down and what each one does, newest last
   let thumb = null, hop = -1e9
-  const drop = code => { const i = held.findIndex(k => k.code === code); if (i >= 0) held.splice(i, 1) }, down = name => held.some(k => k.name === name)
+  const down = name => held.some(k => k.name === name)
+  const drop = code => { const i = held.findIndex(k => k.code === code); if (i >= 0) held.splice(i, 1)[0].button?.classList.toggle('down', false) }
+  const press = (code, name, button) => { drop(code); button?.classList.toggle('down', true); held.push({ code, button, name: input.mirror ? OTHER[name] ?? name : name }) }
 
   keys.addEventListener('keydown', e => {
     const name = KEYS[e.code]
     const on = kind => e.target?.matches?.(kind)
     if (!name || e.ctrlKey || e.metaKey || e.altKey || on('input') || (name === 'jump' && on('button, a'))) return
     e.preventDefault()                       // arrows and space would scroll the page
-    if (!e.repeat) { drop(e.code); held.push({ code: e.code, name: input.mirror ? OTHER[name] ?? name : name }) }
+    if (!e.repeat) press(e.code, name)
   })
   keys.addEventListener('keyup', e => drop(e.code))
-  keys.addEventListener('blur', () => { held.length = 0; thumb = null })
+  keys.addEventListener('blur', () => { while (held.length) drop(held[0].code); thumb = null })
+
+  // The buttons of a touch screen are keys for thumbs. A thumb may slide on to the next one, only a jump takes a press of its own; lifting it lets go.
+  buttons.addEventListener('touchstart', e => e.preventDefault())            // a long press opens no menu, and no button takes the focus from the keys
+  for (const type of ['pointerdown', 'pointerover']) buttons.addEventListener(type, e => {
+    const { target, pointerId } = e, name = target.value, first = type === 'pointerdown'
+    if (!name || !e.buttons || name === 'jump' && !first) return
+    if (first) target.releasePointerCapture(pointerId)                       // or the finger would belong to the first button until it is lifted
+    if (name === 'jump') hop = now()                                         // a tap may be over before the next picture
+    press(pointerId, name, target)
+  })
+  for (const type of ['pointerup', 'pointercancel']) keys.addEventListener(type, e => drop(e.pointerId))
 
   // One thumb: drag sideways to steer, up to pump, down to stall, tap to jump. A second finger jumps without letting go.
   pad.addEventListener('pointerdown', e => {

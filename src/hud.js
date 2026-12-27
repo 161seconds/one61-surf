@@ -24,21 +24,18 @@ export const passed = ({ dared }) => dared ? 'Vượt điểm người thách r�
 export const reward = ({ text, pay }) => `Xong: ${text}, +${number.format(pay)} xu`
 // Seen from the front the wave is on the other side of the picture, and the keys change places with it.
 export const climb = front => front ? 'Giữ → để leo lên triền sóng, ← để lao xuống' : 'Giữ ← để leo lên triền sóng, → để lao xuống'
-export function viewed(front, touch) {
-  const [left, right] = touch ? ['kéo trái', 'kéo phải'] : ['←', '→'], [up, down] = front ? [right, left] : [left, right]
-  return `${front ? 'Nhìn từ trước' : 'Nhìn từ sau'}: ${up} leo lên, ${down} lao xuống`
-}
+export const viewed = front => front ? 'Nhìn từ trước: → leo lên, ← lao xuống' : 'Nhìn từ sau: ← leo lên, → lao xuống'
 
-// Hints for a first ride: each stays until the player has done what it says.
+// Hints for a first ride: each stays until the player has done what it says. A touch screen has buttons with names instead of keys.
+const KEYS = { stall: '↓ hãm lại', jump: 'Space để bật nhảy' }, BUTTONS = { stall: 'Hãm', jump: 'Nhảy' }
 const HINTS = [
-  { get text() { return climb('front' in document.body.dataset) }, done: k => k.steer, after: 1 },
-  { text: 'Lượn theo đường vỏ sò để nhặt xu', done: (k, r) => r.shells, after: 3 },
-  { text: 'Giữ ↓ hãm lại, chờ sóng cuộn qua đầu rồi trốn trong ống', done: (k, r) => r.covered, after: 7 },
-  { text: 'Sát mép sóng, bấm Space để bật nhảy', done: (k, r) => r.air && r.trick, after: 7 },
-  { text: 'Đang bay, bấm ← hoặc → để xoay, thả ra trước khi chạm nước', done: (k, r) => Math.abs(r.spin) > 2, after: 7 },
-  { text: 'Đổi chiêu liên tục để nhân điểm', done: (k, r) => r.combo > 1, after: 7 },
+  { text: () => climb('front' in document.body.dataset), done: k => k.steer, after: 1 },
+  { text: () => 'Lượn theo đường vỏ sò để nhặt xu', done: (k, r) => r.shells, after: 3 },
+  { text: names => `Giữ ${names.stall}, chờ sóng cuộn qua đầu rồi trốn trong ống`, done: (k, r) => r.covered, after: 7 },
+  { text: names => `Sát mép sóng, bấm ${names.jump}`, done: (k, r) => r.air && r.trick, after: 7 },
+  { text: () => 'Đang bay, bấm ← hoặc → để xoay, thả ra trước khi chạm nước', done: (k, r) => Math.abs(r.spin) > 2, after: 7 },
+  { text: () => 'Đổi chiêu liên tục để nhân điểm', done: (k, r) => r.combo > 1, after: 7 },
 ]
-const TOUCH = ['Kéo ngang để leo lên hay lao xuống triền sóng', 'Lượn theo đường vỏ sò để nhặt xu', 'Kéo xuống để hãm lại, chờ sóng cuộn qua đầu', 'Sát mép sóng, chạm nhẹ để bật nhảy', 'Đang bay, kéo ngang để xoay, nhấc tay trước khi chạm nước', 'Đổi chiêu liên tục để nhân điểm']
 
 // One line of the list of jobs, ticked off when it is done. Those that need another seabed are marked for style.css.
 function line({ text, pay, done, sea }) {
@@ -47,14 +44,14 @@ function line({ text, pay, done, sea }) {
 }
 
 export function createHud() {
-  const el = Object.fromEntries(['load', 'score', 'combo', 'speed', 'duel', 'caught', 'todo', 'toast', 'hint', 'result', 'view', 'dare'].map(id => [id, $(id)])), bar = el.combo.firstElementChild, name = document.createTextNode(''), touch = matchMedia('(pointer: coarse)').matches
+  const el = Object.fromEntries(['load', 'score', 'combo', 'speed', 'duel', 'caught', 'todo', 'toast', 'hint', 'result', 'view', 'dare'].map(id => [id, $(id)])), bar = el.combo.firstElementChild, name = document.createTextNode(''), names = matchMedia('(pointer: coarse)').matches ? BUTTONS : KEYS
   el.combo.prepend(name)
   const text = (node, value) => { if (node.textContent !== value) node.textContent = value }
   let shown = 0, step = 0, wait = 0, notice = 0, calm = 0; const learnt = new Set()
   return {
     mode(m) { document.body.dataset.mode = m },
     // Which way the camera looks; the button offers the other one.
-    front(on, news = false) { document.body.toggleAttribute('data-front', on); el.view.firstChild.data = on ? 'Nhìn từ sau ' : 'Nhìn từ trước '; if (news) this.say(viewed(on, touch)) },
+    front(on, news = false) { document.body.toggleAttribute('data-front', on); el.view.firstChild.data = on ? 'Nhìn từ sau ' : 'Nhìn từ trước '; if (news) this.say(viewed(on)) },
     purse(coins) { for (const node of document.querySelectorAll('.coins')) text(node, number.format(coins)) },
     // The title speaks of the challenge while there is one; broken: the link that brought it was no good.
     dared(place, broken = false) {
@@ -77,7 +74,7 @@ export function createHud() {
       HINTS.forEach((h, i) => { if (h.done(keys, r)) learnt.add(i) })
       wait += dt; while (learnt.has(step)) { step++; wait = 0 }
       const show = step < HINTS.length && wait > HINTS[step].after && r.state === 'ride' && !r.covered
-      notice -= dt; el.hint.classList.toggle('on', show || notice > 0); if (show && notice <= 0) text(el.hint, touch ? TOUCH[step] : HINTS[step].text)
+      notice -= dt; el.hint.classList.toggle('on', show || notice > 0); if (show && notice <= 0) text(el.hint, HINTS[step].text(names))
     },
     cheer(e) {
       if (e.type === 'task') return this.say(reward(e)); if (e.type === 'passed') return this.say(passed(e)); if (e.type === 'pod') return e.first && this.say('Cả đàn cá heo ra lướt cùng!')

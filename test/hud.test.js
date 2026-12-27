@@ -32,7 +32,6 @@ test('a challenge says what there is to beat, and how it went', () => {
 test('from the front the hint turns the arrows round, the way the keys are', () => {
   assert.equal(climb(false), 'Giữ ← để leo lên triền sóng, → để lao xuống'); assert.equal(climb(true), 'Giữ → để leo lên triền sóng, ← để lao xuống')
 })
-test('changing the view says at once which way is up, for keys and for a thumb', () => {
-  assert.equal(viewed(true, false), 'Nhìn từ trước: → leo lên, ← lao xuống'); assert.equal(viewed(false, false), 'Nhìn từ sau: ← leo lên, → lao xuống')
-  assert.equal(viewed(true, true), 'Nhìn từ trước: kéo phải leo lên, kéo trái lao xuống'); assert.equal(viewed(false, true), 'Nhìn từ sau: kéo trái leo lên, kéo phải lao xuống')
+test('changing the view says at once which way is up', () => {
+  assert.equal(viewed(true), 'Nhìn từ trước: → leo lên, ← lao xuống'); assert.equal(viewed(false), 'Nhìn từ sau: ← leo lên, → lao xuống')
 })
