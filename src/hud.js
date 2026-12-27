@@ -26,16 +26,40 @@ export const reward = ({ text, pay }) => `Xong: ${text}, +${number.format(pay)} 
 export const climb = front => front ? 'Giữ → để leo lên triền sóng, ← để lao xuống' : 'Giữ ← để leo lên triền sóng, → để lao xuống'
 export const viewed = front => front ? 'Nhìn từ trước: → leo lên, ← lao xuống' : 'Nhìn từ sau: ← leo lên, → lao xuống'
 
-// Hints for a first ride: each stays until the player has done what it says. A touch screen has buttons with names instead of keys.
-const KEYS = { stall: '↓ hãm lại', jump: 'Space để bật nhảy' }, BUTTONS = { stall: 'Hãm', jump: 'Nhảy' }
+// What a beginner is told, in this order: each stays until the player has done it. press: the buttons that do it, after: seconds of
+// silence before it is said on a real ride, tube: worth saying under the lip too. A touch screen has buttons with names instead of keys.
+const KEYS = { stall: '↓ hãm lại', pump: '↑ lấy đà', jump: 'Space để bật nhảy' }, BUTTONS = { stall: 'Hãm', pump: 'Lấy đà', jump: 'Nhảy' }, ARROWS = 'left right'
 const HINTS = [
-  { text: () => climb('front' in document.body.dataset), done: k => k.steer, after: 1 },
-  { text: () => 'Lượn theo đường vỏ sò để nhặt xu', done: (k, r) => r.shells, after: 3 },
-  { text: names => `Giữ ${names.stall}, chờ sóng cuộn qua đầu rồi trốn trong ống`, done: (k, r) => r.covered, after: 7 },
-  { text: names => `Sát mép sóng, bấm ${names.jump}`, done: (k, r) => r.air && r.trick, after: 7 },
-  { text: () => 'Đang bay, bấm ← hoặc → để xoay, thả ra trước khi chạm nước', done: (k, r) => Math.abs(r.spin) > 2, after: 7 },
-  { text: () => 'Đổi chiêu liên tục để nhân điểm', done: (k, r) => r.combo > 1, after: 7 },
+  { text: (names, front) => climb(front), press: () => ARROWS, done: k => k.steer, after: 1 },
+  { text: () => 'Lượn lên xuống theo đường vỏ sò để nhặt xu', press: () => ARROWS, done: (k, r) => r.shells, after: 3 },
+  { text: names => `Giữ ${names.stall}, chờ sóng cuộn qua đầu rồi trốn trong ống`, press: () => 'stall', done: (k, r) => r.covered, after: 7 },
+  { text: names => `Giữ ${names.pump} để lao ra khỏi ống`, press: () => 'pump', done: k => k.pump, after: 1, tube: true },
+  { text: names => `Sát mép sóng, bấm ${names.jump}`, press: () => 'jump', done: (k, r) => r.air && r.trick, after: 7 },
+  { text: () => 'Nhảy rồi bấm ← hoặc → để xoay, thả ra trước khi chạm nước', press: r => r.air ? ARROWS : 'jump', done: (k, r) => Math.abs(r.spin) > 2, after: 7 },
+  { text: () => 'Đổi chiêu liên tục để nhân điểm', press: () => '', done: (k, r) => r.combo > 1, after: 7 },
 ]
+// A practice ride goes through all but the last of them, with so many seconds in between, and says goodbye.
+const LESSON = HINTS.length - 1, PAUSE = 1.2, GOODBYE = { text: () => 'Xong bài tập, giờ lướt thật nhé!', press: () => '', tube: true }
+
+// Which of them to show. On a practice ride each has to be done when it is asked for; on a real one nobody hears about what they do anyway.
+export function createHints() {
+  let step = 0, wait = 0, practice = false; const learnt = new Set()
+  return {
+    // The practice ride is over, and there was time to read so.
+    get passed() { return practice && step === LESSON && wait > 3 },
+    start(learning) { practice = learning; wait = 0; if (practice) { step = 0; learnt.clear() } },
+    // { hint, n: which one it is, done: it has just been done, news: at this very moment }, or null when there is nothing to say.
+    update(r, keys, dt) {
+      const riding = r.state === 'ride'; let news = false; wait += dt
+      if (!practice) { HINTS.forEach((h, i) => { if (h.done(keys, r)) learnt.add(i) }); while (learnt.has(step)) { step++; wait = 0 } }
+      else if (riding && step < LESSON && wait > PAUSE && HINTS[step].done(keys, r)) { step++; wait = 0; news = true }
+      if (!riding) return null
+      if (practice && step && wait <= PAUSE) return { hint: HINTS[step - 1], n: step, done: true, news }
+      const hint = practice && step === LESSON ? GOODBYE : HINTS[step]
+      return hint && wait > (practice ? PAUSE : hint.after) && (!r.covered || hint.tube) ? { hint, n: step + 1, done: false, news } : null
+    },
+  }
+}
 
 // One line of the list of jobs, ticked off when it is done. Those that need another seabed are marked for style.css.
 function line({ text, pay, done, sea }) {
@@ -44,11 +68,12 @@ function line({ text, pay, done, sea }) {
 }
 
 export function createHud() {
-  const el = Object.fromEntries(['load', 'score', 'combo', 'speed', 'duel', 'caught', 'todo', 'toast', 'hint', 'result', 'view', 'dare'].map(id => [id, $(id)])), bar = el.combo.firstElementChild, name = document.createTextNode(''), names = matchMedia('(pointer: coarse)').matches ? BUTTONS : KEYS
+  const el = Object.fromEntries(['load', 'score', 'combo', 'speed', 'duel', 'caught', 'todo', 'toast', 'hint', 'thumbs', 'result', 'view', 'dare'].map(id => [id, $(id)])), bar = el.combo.firstElementChild, name = document.createTextNode(''), names = matchMedia('(pointer: coarse)').matches ? BUTTONS : KEYS
   el.combo.prepend(name)
   const text = (node, value) => { if (node.textContent !== value) node.textContent = value }
-  let shown = 0, step = 0, wait = 0, notice = 0, calm = 0; const learnt = new Set()
+  let shown = 0, notice = 0, calm = 0; const hints = createHints()
   return {
+    get passed() { return hints.passed },
     mode(m) { document.body.dataset.mode = m },
     // Which way the camera looks; the button offers the other one.
     front(on, news = false) { document.body.toggleAttribute('data-front', on); el.view.firstChild.data = on ? 'Nhìn từ sau ' : 'Nhìn từ trước '; if (news) this.say(viewed(on)) },
@@ -63,20 +88,22 @@ export function createHud() {
     loading(share) { el.load.dataset.share = ` ${Math.round(share * 100)}%` },
     failed(message) { el.load.dataset.share = ''; text(el.load, message) },
     ready() { document.body.toggleAttribute('data-ready', true) },
-    // The jobs stand under the score for a while and then make way for the wave.
-    start(tasks) { shown = 0; wait = 0; notice = 0; calm = 0; el.toast.className = ''; el.todo.replaceChildren(...tasks.map(line)); el.todo.className = 'tasks'; void el.todo.offsetWidth; el.todo.className = 'tasks on' },
-    // lead: points ahead of the ghost, or null when there is nobody to race; dared: it is the one who sent the challenge.
+    // The jobs stand under the score for a while and then make way for the wave. learning: a practice ride, which has none.
+    start(tasks, learning) { document.body.toggleAttribute('data-practice', learning); hints.start(learning); shown = 0; notice = 0; calm = 0; el.toast.className = ''; el.todo.replaceChildren(...tasks.map(line)); el.todo.className = 'tasks'; void el.todo.offsetWidth; el.todo.className = 'tasks on' },
+    // lead: points ahead of the ghost, or null when there is nobody to race; dared: it is the one who sent the challenge. Tells when a step of a practice ride is done.
     update(r, keys, dt, lead = null, dared = false) {
       shown += (r.score - shown) * Math.min(1, dt * 9); text(el.score, number.format(Math.round(shown)))
       text(el.speed, `${Math.round(r.speed * 3.6)} km/h`); el.caught.hidden = !r.shells; if (r.shells) text(el.caught.lastElementChild, number.format(r.shells))
       calm -= dt; if (calm <= 0) { calm = 0.25; el.duel.hidden = lead === null; if (lead !== null) { text(el.duel, versus(lead, dared)); el.duel.classList.toggle('ahead', lead >= 5) } }
       el.combo.hidden = r.combo < 2; if (r.combo > 1) { if (name.data !== `×${r.combo}`) name.data = `×${r.combo}`; bar.style.transform = `scaleX(${Math.max(0, r.comboT / 4.5).toFixed(3)})` }
-      HINTS.forEach((h, i) => { if (h.done(keys, r)) learnt.add(i) })
-      wait += dt; while (learnt.has(step)) { step++; wait = 0 }
-      const show = step < HINTS.length && wait > HINTS[step].after && r.state === 'ride' && !r.covered
-      notice -= dt; el.hint.classList.toggle('on', show || notice > 0); if (show && notice <= 0) text(el.hint, HINTS[step].text(names))
+      const now = hints.update(r, keys, dt), { practice, front } = document.body.dataset, press = now && !now.done ? now.hint.press(r) : ''
+      notice -= dt; el.hint.classList.toggle('on', !!now || notice > 0); el.hint.classList.toggle('done', !!now?.done && notice <= 0)
+      if (now && notice <= 0) text(el.hint, (practice !== undefined && now.n <= LESSON ? `${now.n}/${LESSON}. ` : '') + now.hint.text(names, front !== undefined))
+      for (const b of el.thumbs.children) b.classList.toggle('now', press.includes(b.value))
+      return !!now?.news
     },
     cheer(e) {
+      if (e.type === 'fall' && 'practice' in document.body.dataset) return this.say(TIPS[e.cause])
       if (e.type === 'task') return this.say(reward(e)); if (e.type === 'passed') return this.say(passed(e)); if (e.type === 'pod') return e.first && this.say('Cả đàn cá heo ra lướt cùng!')
       const words = praise(e); if (!words) return
       el.toast.className = ''; void el.toast.offsetWidth                         // restarts the animation

@@ -137,3 +137,19 @@ test('every place has a ghost of its own, and it is there again on the next visi
   const store = memory(), first = () => createGame({ store: memory(), ghosts: createGhosts(store) }), g = first(), here = beat(g, 3000); g.move(BLACK); g.start(); assert.equal(g.rival, null); const there = beat(g, 2000)
   const h = first(); h.start(); assert.equal(h.rival.score, here); h.move(BLACK); assert.equal(h.rival.score, there)
 })
+
+// A practice ride: the same wave with nothing at stake.
+const wipeOut = g => { for (let i = 0; i < 20 / DT && g.ride.state === 'ride'; i++) g.update(STALL, DT) }
+test('a fall on a practice ride starts it again after the splash, for as long as nobody ends it', () => {
+  const g = createGame({ store: memory() }); g.start('ride', true); const events = run(g, 40, STALL), count = type => events.filter(e => e.type === type).length
+  assert.ok(count('fall') >= 2, `${count('fall')} falls`); assert.ok(count('cut') >= 2, 'the camera was not told'); assert.equal(g.mode, 'ride'); assert.equal(g.result, null); assert.equal(g.practice, true)
+  const other = createGame({ store: memory() }); other.start('ride', true); wipeOut(other); run(other, 1); assert.equal(other.ride.state, 'fall', 'no splash')
+})
+test('a practice ride races nobody, does no jobs and leaves the best score alone; the shells caught on it are kept', () => {
+  const store = memory(), locker = createLocker(memory()), g = createGame({ store, locker }), best = beat(g, 3000), before = locker.coins, events = []
+  g.start('ride', true); assert.equal(g.rival, null); assert.equal(g.lead, null)
+  for (let i = 0; i < 60 / DT && g.ride.shells < 5; i++) { const r = g.ride, next = g.shells.find(s => !s.got && !s.lift && s.at > r.x + 1.5), off = next ? next.h - r.height - 0.3 * r.climb : r.t % 3 < 1.5 ? 1 : -1; events.push(...g.update({ ...IDLE, steer: Math.abs(off) > 0.07 ? -Math.sign(off) : 0 }, DT)) }
+  const { shells } = g.ride; assert.ok(shells >= 5, `${shells} shells`); assert.ok(g.tasks[0].kind === 'shells' && g.tasks[0].want === 5 && !g.tasks[0].done); assert.ok(!events.some(e => e.type === 'task'))
+  g.ride.score = 1e6; g.ride.tricks = 0; wipeOut(g); run(g, 3); assert.equal(g.mode, 'ride'); assert.ok(locker.coins >= before + shells); assert.equal(Number(store.value), best); assert.equal(g.best, best)
+  g.start(); assert.equal(g.practice, false); assert.equal(g.rival.score, best, 'the practice ride left a ghost'); fallOff(g); assert.equal(g.mode, 'over')
+})

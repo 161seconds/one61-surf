@@ -156,6 +156,10 @@ Pick a place in the shop, and a wall of foam rolls over the screen. Behind it yo
 
 ## Controls
 
+The first time you press *Lướt*, you get a practice ride. It teaches six moves, one line at a time, and waits until you have done each. A fall only starts the wave again. No score is kept, but the shells you catch are yours. *Bỏ qua bài tập* skips it, and *Tập lướt* on the title brings it back.
+
+<img src="https://one61-surf.vercel.app/docs/practice.jpg" width="100%" alt="Four phone screens. The title has a button Tập lướt beside the shop. Then three steps of the practice ride: the arrows light up to climb and drop, Hãm lights up to wait for the tube, and inside the tube Lấy đà lights up to get out.">
+
 On a touch screen, buttons lie under your thumbs during a ride. Hold two at once, or slide from one to the next.
 
 <img src="https://one61-surf.vercel.app/docs/phone.jpg" width="100%" alt="A ride on a phone held sideways. The surfer slows down under a steep turquoise wave, between golden shells. In the lower left corner are round buttons with arrows, in the lower right corner Lấy đà, Hãm and Nhảy. Hãm is held down and shines gold.">
