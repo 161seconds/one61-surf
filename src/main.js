@@ -93,7 +93,8 @@ function run(R, locker, place) {
   function tune(on) { audio.music = on; label('music', on, 'nhạc') }
   function music() { tune(locker.music = !locker.music) }
   for (const [id, press] of Object.entries({ view: turn, music, sound })) $(id).addEventListener('click', e => { press(); if (e.detail) e.currentTarget.blur() })
-  for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => audio.wake(), { once: true })
+  // A browser lets sound begin when a mouse button goes down, but only once a finger is lifted.
+  for (const t of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(t, () => audio.wake(), { once: true })
   document.addEventListener('visibilitychange', () => audio.sleep(document.hidden))
   for (const id of ['go', 'again', 'ride']) $(id).addEventListener('click', go)
   for (const id of ['home', 'leave']) $(id).addEventListener('click', home)
