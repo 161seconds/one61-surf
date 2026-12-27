@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createInput } from '../src/input.js'
 
 const fire = (el, type, props = {}) => { const e = new Event(type, { cancelable: true }); for (const k in props) Object.defineProperty(e, k, { value: props[k] }); el.dispatchEvent(e); return e }
-function setup() { const win = new EventTarget(), pad = new EventTarget(); let now = 0; const input = createInput(win, pad, () => now); return { win, pad, input, wait: ms => { now += ms } } }
+function setup() { const win = new EventTarget(), pad = new EventTarget(), buttons = new EventTarget(); let now = 0; const input = createInput(win, pad, buttons, () => now); return { win, pad, buttons, input, wait: ms => { now += ms } } }
 const NONE = { steer: 0, pump: 0, stall: 0, jump: 0 }
 
 test('arrow keys and WASD steer, pump, stall and jump', () => {
@@ -71,4 +71,50 @@ test('a key or a thumb held while the camera changes sides goes on doing what it
 })
 test('letting go of one of two keys that do the same keeps the other one working', () => {
   const { win, input } = setup(); fire(win, 'keydown', { code: 'ArrowLeft' }); fire(win, 'keydown', { code: 'KeyA' }); fire(win, 'keyup', { code: 'KeyA' }); assert.equal(input.read().steer, -1)
+})
+
+// The buttons of a touch screen. A finger lies on one of them, or on the water between two.
+const button = value => ({ value, down: false, classList: { toggle(name, on) { assert.equal(name, 'down'); this.owner.down = on } }, releasePointerCapture() {} }), WATER = {}
+function thumbs() {
+  const all = setup(), made = Object.fromEntries(['left', 'right', 'pump', 'stall', 'jump'].map(v => [v, button(v)])); for (const b of Object.values(made)) b.classList.owner = b
+  const send = (el, type, on, pointerId, buttons) => fire(el, type, { target: made[on] ?? WATER, pointerId, pointerType: 'touch', buttons })
+  // A finger that is lifted may be anywhere by then, so the window hears of it.
+  return { ...all, made, press: (on, id = 1) => send(all.buttons, 'pointerdown', on, id, 1), slide: (on, id = 1) => send(all.buttons, 'pointerover', on, id, 1), hover: on => send(all.buttons, 'pointerover', on, 9, 0), lift: (id = 1, how = 'pointerup') => send(all.win, how, null, id, 0) }
+}
+test('a button on the screen does what its key does, and looks pressed, for as long as a finger is on it', () => {
+  for (const [name, want] of [['left', { steer: -1 }], ['right', { steer: 1 }], ['pump', { pump: 1 }], ['stall', { stall: 1 }], ['jump', { jump: 1 }]]) for (const how of ['pointerup', 'pointercancel']) {
+    const { input, made, press, lift, wait } = thumbs(); press(name); wait(400)
+    assert.deepEqual(input.read(), { ...NONE, ...want }, name); assert.ok(made[name].down, `${name} does not show it`)
+    lift(1, how); assert.deepEqual(input.read(), NONE, `${name} after ${how}`); assert.ok(!made[name].down, `${name} still looks pressed`)
+  }
+})
+test('a thumb slides from one button to the next, and holds the last one when it drifts off the edge', () => {
+  const { input, made, press, slide, lift } = thumbs()
+  press('left'); slide('right'); assert.deepEqual(input.read(), { ...NONE, steer: 1 }); assert.deepEqual([made.left.down, made.right.down], [false, true])
+  slide(null); assert.deepEqual(input.read(), { ...NONE, steer: 1 }); lift(); assert.deepEqual(input.read(), NONE)
+})
+test('a thumb that slides over the jump button does not jump and does not let go of what it held', () => {
+  const { input, press, slide } = thumbs(); press('stall'); slide('jump'); assert.deepEqual(input.read(), { ...NONE, stall: 1 }); slide('pump'); assert.deepEqual(input.read(), { ...NONE, pump: 1 })
+})
+test('two thumbs hold two buttons, and each lets go of its own', () => {
+  const { input, press, lift } = thumbs()
+  press('left', 1); press('stall', 2); assert.deepEqual(input.read(), { ...NONE, steer: -1, stall: 1 })
+  lift(1); assert.deepEqual(input.read(), { ...NONE, stall: 1 }); lift(2); assert.deepEqual(input.read(), NONE)
+})
+test('a tap on the jump button too short for a frame to see still jumps, once', () => {
+  const { input, press, lift, wait } = thumbs()
+  press('jump'); wait(10); lift(); wait(40); assert.equal(input.read().jump, 1); wait(100); assert.equal(input.read().jump, 0)
+})
+test('seen from the front the buttons change places like the arrow keys', () => {
+  const { input, press, lift } = thumbs(); input.mirror = true
+  press('left'); assert.equal(input.read().steer, 1); lift(); press('right'); assert.equal(input.read().steer, -1); lift(); press('stall'); assert.deepEqual(input.read(), { ...NONE, stall: 1 })
+})
+test('a pen or a mouse that only passes over a button does not press it', () => {
+  const { input, hover } = thumbs(); hover('left'); assert.deepEqual(input.read(), NONE)
+})
+test('leaving the window lets go of the buttons too', () => {
+  const { win, input, made, press } = thumbs(); press('left'); fire(win, 'blur'); assert.deepEqual(input.read(), NONE); assert.ok(!made.left.down)
+})
+test('a long press on a button is no request for a menu', () => {
+  const { buttons } = thumbs(); assert.ok(fire(buttons, 'touchstart').defaultPrevented)
 })

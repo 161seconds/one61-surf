@@ -48,7 +48,7 @@
     <div><dt><kbd>Space</kbd></dt><dd>bật nhảy, đang bay bấm <kbd>←</kbd> <kbd>→</kbd> để xoay</dd></div>
     <div><dt><kbd>V</kbd></dt><dd>đổi góc nhìn</dd></div>
   </dl>
-  <p class="touch">Kéo ngang để lái, kéo lên lấy đà, kéo xuống hãm lại, chạm nhẹ để bật nhảy.</p>
+  <p class="touch">Bấm nút trên màn hình để lái. Kéo ngang và chạm nhẹ cũng được.</p>
 </main>
 
 <section id="hud" aria-label="Bảng điểm">
@@ -61,6 +61,14 @@
 </section>
 <p id="toast" role="status"></p>
 <p id="hint"></p>
+<!-- What the keys do, for the thumbs of a touch screen; input.js reads the values. -->
+<div id="thumbs" role="group" aria-label="Nút lái">
+  <button type="button" value="left" tabindex="-1" aria-label="Trái">←</button>
+  <button type="button" value="right" tabindex="-1" aria-label="Phải">→</button>
+  <button type="button" value="pump" tabindex="-1">Lấy đà</button>
+  <button type="button" value="stall" tabindex="-1">Hãm</button>
+  <button type="button" value="jump" tabindex="-1">Nhảy</button>
+</div>
 
 <section id="result" aria-live="polite">
   <figure id="print" aria-live="off" hidden>

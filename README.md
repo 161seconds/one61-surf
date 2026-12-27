@@ -156,14 +156,16 @@ Pick a place in the shop, and a wall of foam rolls over the screen. Behind it yo
 
 ## Controls
 
+On a touch screen, buttons lie under your thumbs during a ride. Hold two at once, or slide from one to the next.
+
 | Keyboard | Touch | What it does |
 | --- | --- | --- |
-| <kbd>←</kbd> or <kbd>A</kbd> | drag left | climb the face of the wave |
-| <kbd>→</kbd> or <kbd>D</kbd> | drag right | drop down the face |
-| <kbd>↑</kbd> or <kbd>W</kbd> | drag up | gain speed, escape from the tube |
-| <kbd>↓</kbd> or <kbd>S</kbd> | drag down | slow down and let the tube catch up |
-| <kbd>Space</kbd> | tap, or tap with a second finger | jump |
-| <kbd>←</kbd> <kbd>→</kbd> in the air | drag sideways | spin; let go before you land |
+| <kbd>←</kbd> or <kbd>A</kbd> | *←*, or drag left | climb the face of the wave |
+| <kbd>→</kbd> or <kbd>D</kbd> | *→*, or drag right | drop down the face |
+| <kbd>↑</kbd> or <kbd>W</kbd> | *Lấy đà*, or drag up | gain speed, escape from the tube |
+| <kbd>↓</kbd> or <kbd>S</kbd> | *Hãm*, or drag down | slow down and let the tube catch up |
+| <kbd>Space</kbd> | *Nhảy*, or tap the picture | jump |
+| <kbd>←</kbd> <kbd>→</kbd> in the air | *←* *→*, or drag sideways | spin; let go before you land |
 | <kbd>V</kbd> | *Nhìn từ trước*, *Nhìn từ sau* | during a ride, look from the front or from behind; from the front, left and right change places |
 | <kbd>B</kbd> | *Nặn đáy biển* | open the seabed panel |
 | <kbd>C</kbd> | *Cửa hàng* | open the shop |

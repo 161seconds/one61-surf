@@ -56,7 +56,7 @@ async function load(locker, place) {
 }
 
 function run(R, locker, place) {
-  const game = createGame({ store: keep(BEST), locker, ghosts: createGhosts(keep(GHOSTS)), place }), input = createInput(window, canvas), pose = createPose(), drops = createDrops(), pod = createPod(), chase = createCamera({ still }), director = createDirector({ still }), governor = createGovernor(), timer = createTimer(R.gl), audio = createAudio(1 + Math.floor(Math.random() * 1e9))
+  const game = createGame({ store: keep(BEST), locker, ghosts: createGhosts(keep(GHOSTS)), place }), input = createInput(window, canvas, $('thumbs')), pose = createPose(), drops = createDrops(), pod = createPod(), chase = createCamera({ still }), director = createDirector({ still }), governor = createGovernor(), timer = createTimer(R.gl), audio = createAudio(1 + Math.floor(Math.random() * 1e9))
   const hours = new Map(), hourOf = place => hours.get(place) ?? place.hour, crossing = createCrossing(game.place, { still })
   const lab = createLab(game, { hourOf, onHour(h) { hours.set(game.place, h); R.setHour(h) } })
   const room = createShowroom({ still }), shop = createShop(locker, { photo: R.picture, bought() { audio.hit({ type: 'buy' }); hud.purse(locker.coins) } })
