@@ -76,7 +76,10 @@ function run(R, locker, place) {
     if (told) { button.textContent = told; setTimeout(() => { button.textContent = 'Thách bạn bè' }, 2500) }
   }
   function decline() { if (!dare) return; dare = null; history.replaceState(null, '', location.pathname + location.search); hud.dared(null); crossing.to(locker.wearing.scene) }
-  function go() { leave(); const coins = game.start(); ghost = game.rival && createGhost(game.ride.board); shade = createPose(); pose.reset(); chase.reset(); hud.start(game.tasks); if (coins) hud.say(`+${coins} xu sò`); wet = Math.max(wet, 0.6); enter('ride') }
+  // Whoever has never finished a ride learns on a practice ride first, until that is done or skipped.
+  let novice = !game.best
+  function go(practice = novice || game.practice) { leave(); const coins = game.start('ride', practice); ghost = game.rival && createGhost(game.ride.board); shade = createPose(); pose.reset(); chase.reset(); hud.start(game.tasks, practice); if (coins) hud.say(`+${coins} xu sò`); wet = Math.max(wet, 0.6); enter('ride') }
+  function graduate() { novice = false; go(false) }
   function home() { leave(); game.toTitle(); pose.reset(); director.reset(); enter('title') }
   function visit() { own = locker.wearing.scene; game.toShop(); room.open(game.ride.waveX); lab.toggle(false); wet = 0; enter('shop') }
   function enter(mode) {
@@ -96,7 +99,8 @@ function run(R, locker, place) {
   // A browser lets sound begin when a mouse button goes down, but only once a finger is lifted.
   for (const t of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(t, () => audio.wake(), { once: true })
   document.addEventListener('visibilitychange', () => audio.sleep(document.hidden))
-  for (const id of ['go', 'again', 'ride']) $(id).addEventListener('click', go)
+  for (const id of ['go', 'again', 'ride']) $(id).addEventListener('click', () => go())
+  $('learn').addEventListener('click', () => go(true)); $('skip').addEventListener('click', graduate)
   for (const id of ['home', 'leave']) $(id).addEventListener('click', home)
   for (const id of ['visit', 'spend']) $(id).addEventListener('click', visit)
   $('send').addEventListener('click', challenge); $('decline').addEventListener('click', () => { decline(); $('go').focus({ preventScroll: true }) }); window.addEventListener('hashchange', () => { if (isDare(location.hash)) location.reload() })
@@ -137,9 +141,10 @@ function run(R, locker, place) {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)), gone = (now - last) / 1000; last = now; clock += dt
     if (game.mode === 'shop') crossing.to(shop.on.scene)
     const there = crossing.update(dt, R.sky.progress === 1 && !R.pending.length); if (there) arrive(there)
+    if (game.practice && hud.passed && game.ride.state === 'ride') graduate()
     // Nobody can see the wave while the next place is being painted, so it waits.
     const keys = input.read(), before = game.mode, events = crossing.held ? [] : game.update(keys, dt), shopping = game.mode === 'shop'
-    if (events.some(e => e.type === 'cut')) { pose.reset(); director.reset() }
+    if (events.some(e => e.type === 'cut')) { pose.reset(); director.reset(); chase.reset(); pod.clear() }
     if (game.mode !== before) enter(game.mode)
     const dpr = Math.min(devicePixelRatio, WIDEST / innerWidth), w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr))
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
@@ -153,7 +158,8 @@ function run(R, locker, place) {
     film = again || { r: live, pose: shopping ? room.pose : pose, drops, dolphins: school(pod.leaps, live.t), view: shopping ? room.view : camera.view, dt }
     if (game.mode === 'ride') {
       const other = ghost?.update(game.rival.film, live.w, live.waveX, live.t, dt); if (other) shade.update(other, dt); else ghost = null
-      encore.record(live, pose, events, clock, pod.leaps); hud.update(live, keys, dt, game.lead, !!dare)
+      if (!game.practice) encore.record(live, pose, events, clock, pod.leaps)
+      if (hud.update(live, keys, dt, game.lead, !!dare)) audio.hit({ type: 'task' })
       for (const e of events) {
         hud.cheer(e); audio.hit(e)
         if (e.type === 'fall') { chase.kick(1.4); wet = 1 } else if (e.type === 'air') chase.kick(0.5); else if (e.type === 'tube') wet = Math.max(wet, 0.7)
